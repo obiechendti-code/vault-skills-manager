@@ -1,0 +1,50 @@
+{
+  "name": "vault-skills-manager",
+  "version": "1.1.0",
+  "description": "Vault Skills Manager (vsk) for AI Agent Workspaces",
+  "keywords": [
+    "ai-agent",
+    "agent-skills",
+    "cli",
+    "codex",
+    "claude",
+    "gemini"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/obiechendti-code/vault-skills-manager.git"
+  },
+  "homepage": "https://github.com/obiechendti-code/vault-skills-manager#readme",
+  "bugs": {
+    "url": "https://github.com/obiechendti-code/vault-skills-manager/issues"
+  },
+  "type": "module",
+  "files": [
+    "README.md",
+    "README_ZH.md",
+    "LICENSE",
+    ".env.example",
+    "SKILL.md",
+    "vsk.mjs",
+    "commands/",
+    "data/",
+    "docs/",
+    "locales/",
+    "tools/check-secrets.mjs",
+    "utils/"
+  ],
+  "bin": {
+    "vsk": "./vsk.mjs"
+  },
+  "scripts": {
+    "check:secrets": "node tools/check-secrets.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:tools": "node --test tools/tests/*.test.mjs",
+    "test:all": "node --test tests/*.test.mjs tools/tests/*.test.mjs",
+    "prepublishOnly": "npm run check:secrets && npm run test:all"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}

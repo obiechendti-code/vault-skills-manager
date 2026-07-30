@@ -1,0 +1,44 @@
+{
+  "packs": [
+    {
+      "name": "claude-code-official",
+      "title": "Claude Code Official Skills",
+      "recommendedFor": ["claude-code", "novice"],
+      "trustLevel": "official-source-recommended",
+      "installsAutomatically": false,
+      "summary": "Recommended starting point for Claude Code users who want trusted official Claude skills before adding community skills.",
+      "sourceHint": "Use the current official Claude Code skill installation path or vendor documentation.",
+      "nextAction": "Review official Claude skills, then explicitly install or import only the ones you trust and use often."
+    },
+    {
+      "name": "codex-local-essentials",
+      "title": "Codex Local Essentials",
+      "recommendedFor": ["codex", "multi-agent"],
+      "trustLevel": "local-user-reviewed",
+      "installsAutomatically": false,
+      "summary": "Use locally available Codex workflow skills such as docs, PDF, browser, and testing where present.",
+      "sourceHint": "Run vsk inventory --all to see locally installed Codex skills.",
+      "nextAction": "Review physical Codex skills and decide whether to keep them unmanaged, import them, or leave them local."
+    },
+    {
+      "name": "project-recommendation",
+      "title": "Project Recommendation Starter",
+      "recommendedFor": ["all-agents", "project-setup"],
+      "trustLevel": "built-in-guidance",
+      "installsAutomatically": false,
+      "summary": "Confirm the project type and needs before searching, importing, or linking skills.",
+      "sourceHint": "Built into vsk via init, recommend, import, add, and sync.",
+      "nextAction": "Run vsk init, then review candidates with vsk recommend."
+    },
+    {
+      "name": "skills-sh-ecosystem",
+      "title": "skills.sh Ecosystem Starter Pack",
+      "recommendedFor": ["all-agents", "community-extension"],
+      "trustLevel": "community-supported-verified",
+      "installsAutomatically": false,
+      "summary": "Discover and install community skills from skills.sh using vercel-labs/skills/find-skills for interactive search.",
+      "sourceHint": "Import vercel-labs/skills/find-skills via vsk API integration.",
+      "nextAction": "Run vsk import vercel-labs/skills/find-skills --skill find-skills to enable conversational skill discovery."
+    }
+  ]
+}

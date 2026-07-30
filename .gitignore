@@ -1,0 +1,47 @@
+# Local environment and private files
+.env
+.env.*
+!.env.example
+.envrc
+private/
+credentials.json
+service-account*.json
+client-secret*.json
+secrets.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+
+# Local agent state and generated workspace links
+.agent/
+.agents/
+.antigravity/
+.vsk/
+
+# Editor, OS, cache, and generated output
+.vscode/
+*.code-workspace
+node_modules/
+coverage/
+.nyc_output/
+.npm-cache*/
+.cache/
+dist/
+build/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+*.log
+*.tgz
+
+# Local process notes
+task.md
+implementation_plan.md
+walkthrough.md
