@@ -10,10 +10,11 @@ import { normalizeSkillsShCandidate } from '../utils/recommendations.mjs';
 import { locales, getLocale } from '../locales/index.mjs';
 import {
   VAULT_SKILLS_DIR, VAULT_CATALOG_FILE, PROFILE_FILE,
-  readJsonFile, isValidSkillName, getWorkspaceSkillsDir, getStateFile,
-  fetchSkillsApi
-} from '../vsk.mjs';
-import { commands } from './index.mjs';
+  getWorkspaceSkillsDir, getStateFile
+} from '../utils/config.mjs';
+import { isValidSkillName, readJsonFile } from '../utils/data.mjs';
+import { fetchSkillsApi } from '../utils/skills-api.mjs';
+import { update } from './manage.mjs';
 
 export function list() {
   console.log('Vault Skills:');
@@ -268,7 +269,7 @@ export async function check(skillName) {
         rl.close();
         if (answer.toLowerCase() === 'y' || answer.toLowerCase() === 'yes') {
           console.log(`Updating skill '${skillName}' via API...`);
-          commands.update(skillName, []);
+          update(skillName, []);
         } else {
           console.log('Update cancelled by user.');
         }
@@ -382,7 +383,7 @@ export async function check(skillName) {
       if (answer.toLowerCase() === 'y' || answer.toLowerCase() === 'yes') {
         console.log(`Updating skill '${skillName}'...`);
         // Directly call the update implementation
-        commands.update(skillName, []);
+        update(skillName, []);
         // Save the latest commit hash to catalog
         item.lastCommitHash = remoteHash;
         if (isSkillsNested) {

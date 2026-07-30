@@ -17,10 +17,12 @@ import {
   VAULT_SKILLS_DIR, VAULT_DIR, VAULT_CATALOG_FILE, VSK_CONFIG_FILE,
   GLOBAL_SKILLS_DIR, CONFIGURED_AGENT, SUPPORTED_AGENTS, PACKAGE_ROOT,
   WORKSPACE_DIR, PROJECT_VSK_DIR, PROFILE_FILE,
-  readJsonFile, isValidSkillName, printGeneralHelp, setupVault,
-  getWorkspaceSkillsDir, getAgentGlobalSkillsDir, fetchSkillsApi
-} from '../vsk.mjs';
-import { commands } from './index.mjs';
+  setupVault, getWorkspaceSkillsDir, getAgentGlobalSkillsDir
+} from '../utils/config.mjs';
+import { isValidSkillName, readJsonFile } from '../utils/data.mjs';
+import { fetchSkillsApi } from '../utils/skills-api.mjs';
+import { printGeneralHelp } from '../cli/help.mjs';
+import { sync } from './sync.mjs';
 
 // Helper: Fetch content from URL using native https module (redirect-aware)
 function fetchUrl(url) {
@@ -343,7 +345,7 @@ export async function init(initArgs = []) {
   console.log(`Project type: ${profile.projectType}`);
   console.log(`Capabilities: ${profile.capabilities.length > 0 ? profile.capabilities.join(', ') : 'None specified'}`);
   console.log('No skills were selected, downloaded, or activated.');
-  commands.sync();
+  sync();
   console.log('Next: run "vsk recommend" to search for candidates.');
   return true;
 }
@@ -971,7 +973,7 @@ export async function onboard(onboardArgs) {
         const importCmd = spawnSync(
           process.execPath,
           [
-            path.join(PACKAGE_ROOT, 'vsk.mjs'),
+            path.join(PACKAGE_ROOT, 'bin', 'vsk.mjs'),
             'import',
             'https://github.com/vercel-labs/skills',
             '--skill',
@@ -986,7 +988,7 @@ export async function onboard(onboardArgs) {
         if (globalDir) {
           const globalAddCmd = spawnSync(
             process.execPath,
-            [path.join(PACKAGE_ROOT, 'vsk.mjs'), 'global-add', 'find-skills'],
+            [path.join(PACKAGE_ROOT, 'bin', 'vsk.mjs'), 'global-add', 'find-skills'],
             { stdio: 'inherit', env: childEnv }
           );
           if (globalAddCmd.status !== 0) {

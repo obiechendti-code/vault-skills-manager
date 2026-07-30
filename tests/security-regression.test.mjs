@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const entrySourceUrl = new URL('../vsk.mjs', import.meta.url);
+const entrySourceUrl = new URL('../bin/vsk.mjs', import.meta.url);
 const diagnoseSourceUrl = new URL('../commands/diagnose.mjs', import.meta.url);
 
 test('Gemini API key is sent in a header rather than the request URL', () => {

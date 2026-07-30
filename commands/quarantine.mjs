@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { copyDir, normalizePath, removePath } from '../utils/fs.mjs';
-import { VAULT_DIR, WORKSPACE_DIR } from '../vsk.mjs';
+import { VAULT_DIR, WORKSPACE_DIR } from '../utils/config.mjs';
 
 function quarantineDir() {
   return path.join(VAULT_DIR, 'quarantine');
