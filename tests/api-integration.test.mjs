@@ -25,9 +25,24 @@ const { search } = await import('../commands/query.mjs');
 const { importSkill } = await import('../commands/manage.mjs');
 const { recommend } = await import('../commands/diagnose.mjs');
 
-test('skills.sh API integration - search, cloud audit, mock download and update flows', async (t) => {
+function replaceMethod(target, name, implementation, restorers) {
+  const original = target[name];
+  target[name] = implementation;
+  restorers.push(() => {
+    target[name] = original;
+  });
+}
+
+test('skills.sh API integration - search, cloud audit, mock download and update flows', async () => {
+  const restorers = [];
+  const logs = [];
+  const warnings = [];
+  const errors = [];
+  let exitCode = null;
+
+  try {
   // Mock https.get calls to return preset JSON responses for specific endpoints
-  t.mock.method(https, 'get', (url, options, callback) => {
+  replaceMethod(https, 'get', (url, options, callback) => {
     const res = new EventEmitter();
     res.statusCode = 200;
     res.headers = {};
@@ -115,17 +130,15 @@ test('skills.sh API integration - search, cloud audit, mock download and update 
     });
 
     return req;
-  });
+  }, restorers);
 
   // Test 1: fetchSkillsApi utility resolves expected JSON
   const apiRes = await fetchSkillsApi('skills/search?q=test-query');
   assert.equal(apiRes.data[0].slug, 'test-skill');
 
   // Capture console prints
-  const logs = [];
-  const warnings = [];
-  t.mock.method(console, 'log', (...args) => logs.push(args.join(' ')));
-  t.mock.method(console, 'warn', (...args) => warnings.push(args.join(' ')));
+  replaceMethod(console, 'log', (...args) => logs.push(args.join(' ')), restorers);
+  replaceMethod(console, 'warn', (...args) => warnings.push(args.join(' ')), restorers);
 
   // Test 2: search command prints matching skills from online API
   await search('test-query');
@@ -135,7 +148,7 @@ test('skills.sh API integration - search, cloud audit, mock download and update 
   // Test 3: recommend returns normalized, traceable candidates without writing
   logs.length = 0;
   await recommend(['--type', 'test-query', '--json']);
-  const recommendPayload = JSON.parse(logs.at(-1));
+  const recommendPayload = JSON.parse(logs[logs.length - 1]);
   assert.equal(recommendPayload.source, 'skills.sh');
   assert.equal(recommendPayload.candidates[0].vaultStatus, 'available');
   assert.equal(
@@ -171,14 +184,10 @@ test('skills.sh API integration - search, cloud audit, mock download and update 
   assert(logs.some(l => l.includes('[Installed]')));
 
   // Test 6: importSkill halts on cloud security audit warnings
-  const errors = [];
-  t.mock.method(console, 'error', (...args) => errors.push(args.join(' ')));
-
-  const originalExit = process.exit;
-  let exitCode = null;
-  process.exit = (code) => {
+  replaceMethod(console, 'error', (...args) => errors.push(args.join(' ')), restorers);
+  replaceMethod(process, 'exit', (code) => {
     exitCode = code;
-  };
+  }, restorers);
 
   await importSkill('mock-owner/mock-repo/unsafe-skill', ['--skill', 'unsafe-skill']);
   assert.equal(exitCode, 1);
@@ -195,8 +204,9 @@ test('skills.sh API integration - search, cloud audit, mock download and update 
   assert(ecoPack.summary.includes('find-skills'));
   assert.equal(warnings.some(l => l.includes('not found in Vault')), false);
 
-  // Cleanup
-  process.exit = originalExit;
-  process.chdir(originalCwd);
-  fs.rmSync(tmpTestDir, { recursive: true, force: true });
+  } finally {
+    while (restorers.length > 0) restorers.pop()();
+    process.chdir(originalCwd);
+    fs.rmSync(tmpTestDir, { recursive: true, force: true });
+  }
 });
