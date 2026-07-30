@@ -15,9 +15,10 @@ import {
 import { locales, getLocale } from '../locales/index.mjs';
 import {
   PROFILE_FILE, VAULT_SKILLS_DIR, VAULT_CATALOG_FILE,
-  readJsonFile, isValidSkillName, fetchSkillsApi
-} from '../vsk.mjs';
-import { commands } from './index.mjs';
+} from '../utils/config.mjs';
+import { isValidSkillName, readJsonFile } from '../utils/data.mjs';
+import { fetchSkillsApi } from '../utils/skills-api.mjs';
+import { sync } from './sync.mjs';
 
 export function add(skillName) {
   if (!isValidSkillName(skillName)) {
@@ -49,7 +50,7 @@ export function add(skillName) {
     fs.writeFileSync(PROFILE_FILE, JSON.stringify(profileData, null, 2));
     console.log(`Added '${skillName}' to profile.`);
   }
-  commands.sync();
+  sync();
 }
 
 export function remove(skillName) {
@@ -62,7 +63,7 @@ export function remove(skillName) {
   profileData.skills = profileData.skills.filter(s => s !== skillName);
   fs.writeFileSync(PROFILE_FILE, JSON.stringify(profileData, null, 2));
   console.log(`Removed '${skillName}' from profile.`);
-  commands.sync();
+  sync();
 }
 
 export async function importSkill(repoUrlOrId, args) {
@@ -216,7 +217,7 @@ export async function importSkill(repoUrlOrId, args) {
       fs.writeFileSync(VAULT_CATALOG_FILE, JSON.stringify(catalog, null, 2));
       console.log(`\x1b[32m[Success]\x1b[0m Successfully imported skill '${skillName}' to Vault via API.`);
 
-      if (fs.existsSync(PROFILE_FILE)) commands.sync();
+      if (fs.existsSync(PROFILE_FILE)) sync();
     } catch (e) {
       console.error(`Import via API failed: ${e.message}`);
       if (fs.existsSync(tmpDir)) removePath(tmpDir);
@@ -315,7 +316,7 @@ export async function importSkill(repoUrlOrId, args) {
 
     console.log(`Imported skill '${skillName}' to Vault.`);
 
-    if (fs.existsSync(PROFILE_FILE)) commands.sync();
+    if (fs.existsSync(PROFILE_FILE)) sync();
   } catch (e) {
     console.error(`Import failed: ${e.message}`);
     if (fs.existsSync(tmpDir)) removePath(tmpDir);
@@ -404,7 +405,7 @@ export async function update(skillName, updateArgs = []) {
 
       if (fs.existsSync(PROFILE_FILE)) {
         console.log('Syncing workspace...');
-        commands.sync();
+        sync();
       }
     } catch (e) {
       console.error(`Update via API failed: ${e.message}`);
@@ -511,7 +512,7 @@ export async function update(skillName, updateArgs = []) {
     // Sync workspace if profile file exists
     if (fs.existsSync(PROFILE_FILE)) {
       console.log('Syncing workspace...');
-      commands.sync();
+      sync();
     }
   } catch (e) {
     console.error(`Update failed: ${e.message}`);

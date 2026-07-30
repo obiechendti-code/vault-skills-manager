@@ -3,9 +3,9 @@ import path from 'path';
 import { copyDir, removePath } from '../utils/fs.mjs';
 import {
   PROFILE_FILE, VAULT_CATALOG_FILE, VAULT_SKILLS_DIR,
-  WORKSPACE_DIR, getWorkspaceSkillsDir, getStateFile, hashObject, readJsonFile, isValidSkillName
-} from '../vsk.mjs';
-import { commands } from './index.mjs';
+  WORKSPACE_DIR, getWorkspaceSkillsDir, getStateFile
+} from '../utils/config.mjs';
+import { hashObject, isValidSkillName, readJsonFile } from '../utils/data.mjs';
 
 export function sync(quiet = false) {
   if (!fs.existsSync(PROFILE_FILE)) {
@@ -190,7 +190,7 @@ export function watch() {
     clearTimeout(timeout);
     timeout = setTimeout(() => {
       console.log('Change detected, syncing...');
-      commands.sync();
+      sync();
     }, 500);
   };
 

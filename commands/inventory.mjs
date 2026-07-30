@@ -4,7 +4,7 @@ import os from 'os';
 import { normalizePath } from '../utils/fs.mjs';
 import {
   GLOBAL_SKILLS_DIR, CONFIGURED_AGENT, WORKSPACE_DIR, getWorkspaceSkillsDir
-} from '../vsk.mjs';
+} from '../utils/config.mjs';
 
 function getEntryType(stats) {
   if (stats.isSymbolicLink()) return 'link';

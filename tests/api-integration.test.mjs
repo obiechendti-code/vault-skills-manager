@@ -19,8 +19,8 @@ process.env.VAULT_SKILLS_DIR = path.join(tmpTestDir, 'skills');
 process.env.CATALOG_PATH = path.join(tmpTestDir, 'catalog.json');
 fs.writeFileSync(process.env.CATALOG_PATH, JSON.stringify({ skills: {} }, null, 2));
 
-// Load vsk main module and command scripts dynamically to ensure process.env is set first
-const { fetchSkillsApi } = await import('../vsk.mjs');
+// Load runtime utilities and command scripts dynamically to ensure process.env is set first
+const { fetchSkillsApi } = await import('../utils/skills-api.mjs');
 const { search } = await import('../commands/query.mjs');
 const { importSkill } = await import('../commands/manage.mjs');
 const { recommend } = await import('../commands/diagnose.mjs');

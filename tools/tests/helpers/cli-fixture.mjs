@@ -11,7 +11,7 @@ export const repoRoot = path.resolve(
   '..'
 );
 
-const vskBin = path.join(repoRoot, 'vsk.mjs');
+const vskBin = path.join(repoRoot, 'bin', 'vsk.mjs');
 
 export function makeFixture(prefix = 'vsk-test-') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));

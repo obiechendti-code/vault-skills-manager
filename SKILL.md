@@ -22,8 +22,8 @@ During the installation or updating of any community skill (via API or Git):
 
 ## Script Location
 The skill manager CLI script can be executed at:
-- Dev environment: `vsk.mjs`
-- Workspaces where linked: `.agent/skills/vsk/vsk.mjs` or `.agents/skills/vsk/vsk.mjs`
+- Dev environment: `bin/vsk.mjs`
+- Workspaces where linked: `.agent/skills/vsk/bin/vsk.mjs` or `.agents/skills/vsk/bin/vsk.mjs`
 
 ## Core Workflow
 
@@ -155,8 +155,8 @@ Before recommending any skill to the user (e.g., during the "Step 2: Present Rec
 If the user types a command starting with `/vsk` or `vsk` (e.g., `/vsk status`, `vsk add python-pro`, `/vsk list`) directly in the chat interface:
 1. Do NOT reply with text explanations of what the command does.
 2. Directly execute the command in the workspace using the `run_command` tool.
-   - Execute the CLI script using node: `node vsk.mjs <subcommand> [args]` (e.g. `node vsk.mjs status`).
-   - If the user prefixed the command with `/` (e.g., `/vsk status`), strip the `/` and execute `node vsk.mjs status`.
+   - Execute the CLI script using node: `node bin/vsk.mjs <subcommand> [args]` (e.g. `node bin/vsk.mjs status`).
+   - If the user prefixed the command with `/` (e.g., `/vsk status`), strip the `/` and execute `node bin/vsk.mjs status`.
 3. Once the terminal output returns, format the output in markdown and present it directly to the user.
 
 ---

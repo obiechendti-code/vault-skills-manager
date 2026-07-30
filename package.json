@@ -26,7 +26,8 @@
     "LICENSE",
     ".env.example",
     "SKILL.md",
-    "vsk.mjs",
+    "bin/",
+    "cli/",
     "commands/",
     "data/",
     "docs/",
@@ -35,7 +36,7 @@
     "utils/"
   ],
   "bin": {
-    "vsk": "./vsk.mjs"
+    "vsk": "./bin/vsk.mjs"
   },
   "scripts": {
     "check:secrets": "node tools/check-secrets.mjs",
