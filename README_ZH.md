@@ -1,6 +1,11 @@
 # Vault Skills Manager (vsk) — AI Agent Skill 路由與管理工具
 
+<p align="center">
+  <a href="README.md"><b>English</b></a> • <a href="README_ZH.md"><b>繁體中文</b></a>
+</p>
+
 Vault Skills Manager (`vsk`) 會依照不同專案載入需要的 AI agent skills。它不把所有 skills 都放在全域環境，而是集中存放在本機 Vault，再把當前專案需要的 skills 連結到工作區。
+
 
 這可以減少 system prompt 膨脹、降低無關規則干擾，並讓不同專案的 agent 環境更乾淨。
 

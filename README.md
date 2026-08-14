@@ -1,6 +1,11 @@
 # Vault Skills Manager (vsk)
 
+<p align="center">
+  <a href="README.md"><b>English</b></a> • <a href="README_ZH.md"><b>繁體中文</b></a>
+</p>
+
 Vault Skills Manager (`vsk`) keeps AI agent skills organized per project. Instead of loading every skill globally, it stores skills in a local Vault and links only the skills a workspace needs.
+
 
 This helps reduce prompt bloat, avoid unrelated skill rules, and keep agent workspaces predictable.
 

@@ -18,7 +18,11 @@ For safety and compliance, `vsk` relies on `NVIDIA SkillSpector` as its core loc
 During the installation or updating of any community skill (via API or Git):
 1. **Cloud Audit Check**: `vsk` first queries the `skills.sh` API for third-party audits (e.g., Snyk, Socket).
 2. **Local SAST Audit**: If cloud checks pass, `vsk` invokes the locally installed `skillspector` (or runs it dynamically via `uvx` if `uv` is available) to run a static vulnerability scan on the downloaded file tree.
-3. **Double-Gate Protection**: Any critical findings detected by either the cloud audit or `NVIDIA SkillSpector` will automatically block the import or update process, protecting the host system from malicious credential theft or unauthorized network payloads.
+3. **Double-Gate Protection & Security Alert Rule (🛡️ SkillSpector Security Alert Rule)**:
+   - Any **CRITICAL** or **HIGH** findings (or any high-risk vulnerabilities) detected by either the cloud audit or `NVIDIA SkillSpector` will **immediately interrupt and block** the import or update process.
+   - The agent MUST proactively inspect logs and present the full risk report (Severity, Score, File location, and Vulnerability summary) to the user immediately to request explicit authorization.
+   - Silent bypasses (such as auto-appending `--force` or ignoring failures) are strictly prohibited.
+
 
 ## Script Location
 The skill manager CLI script can be executed at:
@@ -130,13 +134,17 @@ For each approved candidate:
    ```bash
    node <script-path> import <source-id-or-repository-url> --skill <slug>
    ```
-   Continue only when the import succeeds and security checks pass.
+   **Security Audit Check (🛡️ SkillSpector Security Alert Rule)**:
+   - Proactively inspect the scan output.
+   - If the scan outputs **CRITICAL** or **HIGH** security findings, immediately halt the operation. Present the full finding details (Severity, Score, Files, Finding Pattern) to the user and request explicit authorization before proceeding with `--force`. Never silently bypass or assume consent.
+   - Continue only when the import succeeds and security checks pass cleanly (or user explicitly authorizes).
 3. If Vault state is a conflict, unmanaged folder, or missing files, stop and explain the exact issue. Never overwrite or link it automatically.
 4. Add each approved, managed Vault skill:
    ```bash
    node <script-path> add <skill-name>
    ```
 5. Run `node <script-path> status` and report the actual active count. Do not describe the operation as successful if `import`, `add`, or `sync` exits non-zero.
+
 
 ---
 

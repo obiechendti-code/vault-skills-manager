@@ -3,7 +3,7 @@ import path from 'path';
 import os from 'os';
 import { execSync, spawnSync } from 'child_process';
 import { copyDir, removePath } from '../utils/fs.mjs';
-import { scanSkillSafe } from '../utils/security.mjs';
+import { scanSkillSafe, formatSecurityRiskReport } from '../utils/security.mjs';
 import {
   buildImportMetadata,
   buildSkillsShImportMetadata,
@@ -194,11 +194,14 @@ export async function importSkill(repoUrlOrId, args) {
         throw new Error('A required SkillSpector scan could not be completed.');
       }
       if (scanRes.scanned && !scanRes.safe) {
-        console.log(`\x1b[31m[Security Findings Detected]\n${scanRes.findingsSummary}\x1b[0m`);
+        console.log(`\n${formatSecurityRiskReport(scanRes)}\n`);
         if (hasForce) {
-          console.log('\x1b[33m[Security Warning] SkillSpector detected safety findings, but --force flag is present. Proceeding with import...\x1b[0m');
+          console.log('\x1b[33m[Security Warning] SkillSpector detected security findings, but --force flag is present. Proceeding with import...\x1b[0m');
         } else {
-          console.error(`\n\x1b[31m[Security Aborted] Import blocked! SkillSpector detected safety findings.\x1b[0m`);
+          console.error(`\x1b[31m🛡️ [Security Aborted] Import blocked! SkillSpector detected security risks (Severity: ${scanRes.severity}, Score: ${scanRes.score}).\x1b[0m`);
+          console.error(`\x1b[33m⚠️ [AI Agent Rule] If executing as an AI Agent, you MUST halt immediately and present the above findings to the user for explicit authorization.\x1b[0m`);
+          console.error(`\x1b[36mIf you are authorized to proceed and accept these risks, rerun with the --force flag:\x1b[0m`);
+          console.error(`\x1b[36m   vsk import ${repoUrlOrId} --skill ${skillName} --force\x1b[0m\n`);
           removePath(tmpDir);
           process.exit(1);
         }
@@ -280,12 +283,13 @@ export async function importSkill(repoUrlOrId, args) {
     // Check scan status
     const hasForce = args.includes('--force');
     if (scanRes.scanned && !scanRes.safe) {
-      console.log(`\x1b[31m[Security Findings Detected]\n${scanRes.findingsSummary}\x1b[0m`);
+      console.log(`\n${formatSecurityRiskReport(scanRes)}\n`);
       if (hasForce) {
-        console.log('\x1b[33m[Security Warning] SkillSpector detected safety findings, but --force flag is present. Proceeding with import...\x1b[0m');
+        console.log('\x1b[33m[Security Warning] SkillSpector detected security findings, but --force flag is present. Proceeding with import...\x1b[0m');
       } else {
-        console.error(`\n\x1b[31m[Security Aborted] Import blocked! SkillSpector detected safety findings (Score: ${scanRes.score}, Severity: ${scanRes.severity}).\x1b[0m`);
-        console.error(`\x1b[31mIf you are sure this is a false positive and want to bypass this protection, run with the --force flag:\x1b[0m`);
+        console.error(`\x1b[31m🛡️ [Security Aborted] Import blocked! SkillSpector detected security risks (Severity: ${scanRes.severity}, Score: ${scanRes.score}).\x1b[0m`);
+        console.error(`\x1b[33m⚠️ [AI Agent Rule] If executing as an AI Agent, you MUST halt immediately and present the above findings to the user for explicit authorization.\x1b[0m`);
+        console.error(`\x1b[36mIf you are authorized to proceed and accept these risks, rerun with the --force flag:\x1b[0m`);
         console.error(`\x1b[36m   vsk import ${repoUrlOrId} --skill ${skillName} --force\x1b[0m\n`);
         removePath(tmpDir);
         process.exit(1);
@@ -380,11 +384,14 @@ export async function update(skillName, updateArgs = []) {
       const scanRes = scanSkillSafe(tmpDir);
       const hasForce = updateArgs.includes('--force');
       if (scanRes.scanned && !scanRes.safe) {
-        console.log(`\x1b[31m[Security Findings Detected]\n${scanRes.findingsSummary}\x1b[0m`);
+        console.log(`\n${formatSecurityRiskReport(scanRes)}\n`);
         if (hasForce) {
           console.log('\x1b[33m[Security Warning] SkillSpector detected safety findings, but --force flag is present. Proceeding with update...\x1b[0m');
         } else {
-          console.error(`\n\x1b[31m[Security Aborted] Update blocked! SkillSpector detected safety findings.\x1b[0m`);
+          console.error(`\x1b[31m🛡️ [Security Aborted] Update blocked! SkillSpector detected security risks (Severity: ${scanRes.severity}, Score: ${scanRes.score}).\x1b[0m`);
+          console.error(`\x1b[33m⚠️ [AI Agent Rule] If executing as an AI Agent, you MUST halt immediately and present the above findings to the user for explicit authorization.\x1b[0m`);
+          console.error(`\x1b[36mIf you are authorized to proceed and accept these risks, rerun with the --force flag:\x1b[0m`);
+          console.error(`\x1b[36m   vsk update ${skillName} --force\x1b[0m\n`);
           removePath(tmpDir);
           process.exit(1);
         }
@@ -471,12 +478,13 @@ export async function update(skillName, updateArgs = []) {
 
     const hasForce = updateArgs.includes('--force');
     if (scanRes.scanned && !scanRes.safe) {
-      console.log(`\x1b[31m[Security Findings Detected]\n${scanRes.findingsSummary}\x1b[0m`);
+      console.log(`\n${formatSecurityRiskReport(scanRes)}\n`);
       if (hasForce) {
         console.log('\x1b[33m[Security Warning] SkillSpector detected safety findings, but --force flag is present. Proceeding with update...\x1b[0m');
       } else {
-        console.error(`\n\x1b[31m[Security Aborted] Update blocked! SkillSpector detected safety findings (Score: ${scanRes.score}, Severity: ${scanRes.severity}).\x1b[0m`);
-        console.error(`\x1b[31mIf you want to bypass this protection, run with the --force flag:\x1b[0m`);
+        console.error(`\x1b[31m🛡️ [Security Aborted] Update blocked! SkillSpector detected security risks (Severity: ${scanRes.severity}, Score: ${scanRes.score}).\x1b[0m`);
+        console.error(`\x1b[33m⚠️ [AI Agent Rule] If executing as an AI Agent, you MUST halt immediately and present the above findings to the user for explicit authorization.\x1b[0m`);
+        console.error(`\x1b[36mIf you are authorized to proceed and accept these risks, rerun with the --force flag:\x1b[0m`);
         console.error(`\x1b[36m   vsk update ${skillName} --force\x1b[0m\n`);
         removePath(tmpDir);
         process.exit(1);

@@ -38,14 +38,14 @@ export default {
     },
     import: {
       summary: '將遠端 skill 下載至 Vault',
-      syntax: 'vsk import <repo-url-or-skills.sh-id> --skill <skill-name>',
+      syntax: 'vsk import <repo-url-or-skills.sh-id> --skill <skill-name> [--force]',
       desc: '將使用者核准的 skill 下載至 Vault，並保存來源頁面、下載網址、來源 ID 與版本資訊。',
-      note: '遇到未受管理資料夾或同名不同來源時會拒絕匯入，寫入 Vault 前會執行安全檢查。'
+      note: '遇到未受管理資料夾或同名不同來源時會拒絕匯入。寫入 Vault 前會執行 SkillSpector 安全審查；若出現 CRITICAL/HIGH 警告將強制中斷並要求明確授權。'
     },
     update: {
       summary: '更新已導入技能的 GitHub 內容',
       syntax: 'vsk update <skill> [--force]',
-      desc: '讀取已導入技能的原始 GitHub 來源並拉取最新版本更新。在安裝前會呼叫 SkillSpector 進行安全掃描。'
+      desc: '讀取已導入技能的原始 GitHub 來源並拉取最新版本更新。在安裝前會呼叫 SkillSpector 進行安全掃描；若出現 CRITICAL/HIGH 警告將強制中斷並要求明確授權。'
     },
     quarantine: {
       summary: '將指定技能移入可回復隔離區',

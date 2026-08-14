@@ -38,14 +38,14 @@ export default {
     },
     import: {
       summary: 'Download a remote skill into Vault',
-      syntax: 'vsk import <repo-url-or-skills.sh-id> --skill <name>',
+      syntax: 'vsk import <repo-url-or-skills.sh-id> --skill <name> [--force]',
       desc: 'Download a user-approved skill into Vault and record its source page, download URL, source ID, and revision metadata.',
-      note: 'Refuses unmanaged folders and same-name source conflicts. Runs security checks before writing to Vault.'
+      note: 'Refuses unmanaged folders and same-name source conflicts. Runs SkillSpector security checks; halts immediately on CRITICAL/HIGH alerts requiring explicit user authorization.'
     },
     update: {
       summary: 'Update an imported skill from its remote source',
       syntax: 'vsk update <skill> [--force]',
-      desc: 'Fetch and update an imported skill from its original remote Git source. Runs a security scan using SkillSpector before overwriting.'
+      desc: 'Fetch and update an imported skill from its original remote Git source. Runs a security scan using SkillSpector; halts immediately on CRITICAL/HIGH alerts requiring explicit user authorization.'
     },
     quarantine: {
       summary: 'Move a selected skill into recoverable quarantine',

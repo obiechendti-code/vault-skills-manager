@@ -14,17 +14,38 @@ export function scanSkillSafe(dirPath) {
   let findingsSummary = '';
   let riskScore = 0;
   let severity = 'NONE';
+  let issues = [];
+  let criticalOrHighFindings = [];
+  let hasCriticalOrHigh = false;
 
   const parseSpectorJson = (stdout) => {
     try {
       const data = JSON.parse(stdout);
-      if (data && data.risk_assessment) {
-        riskScore = data.risk_assessment.score || 0;
-        severity = data.risk_assessment.severity || 'NONE';
-        const issues = data.issues || [];
+      if (data && (data.risk_assessment || data.issues)) {
+        if (data.risk_assessment) {
+          riskScore = data.risk_assessment.score || 0;
+          severity = (data.risk_assessment.severity || 'NONE').toUpperCase();
+        }
+        issues = data.issues || [];
         if (issues.length > 0 || riskScore > 0) {
           hasFindings = true;
-          findingsSummary = issues.map(i => `[${i.severity}] ${i.id || 'Issue'}: ${i.pattern || i.finding} (File: ${i.location ? i.location.file : 'unknown'})`).join('\n');
+          criticalOrHighFindings = issues.filter(i => {
+            const sev = (i.severity || '').toUpperCase();
+            return sev === 'CRITICAL' || sev === 'HIGH';
+          });
+          
+          if (severity === 'CRITICAL' || severity === 'HIGH' || criticalOrHighFindings.length > 0) {
+            hasCriticalOrHigh = true;
+          }
+
+          findingsSummary = issues.map(i => {
+            const sev = (i.severity || 'UNKNOWN').toUpperCase();
+            const id = i.id || 'Issue';
+            const pattern = i.pattern || i.finding || i.message || 'Suspicious pattern';
+            const file = i.location ? (i.location.file || 'unknown') : (i.file || 'unknown');
+            const line = i.location && i.location.line ? `:${i.location.line}` : '';
+            return `[${sev}] ${id}: ${pattern} (File: ${file}${line})`;
+          }).join('\n');
         }
       }
       scanned = true;
@@ -61,10 +82,55 @@ export function scanSkillSafe(dirPath) {
   return {
     scanned,
     safe: !hasFindings,
+    hasCriticalOrHigh,
+    criticalOrHighFindings,
     findingsSummary,
+    issues,
     score: riskScore,
     severity
   };
+}
+
+// Helper: Format security risk report for console output and agent logs
+export function formatSecurityRiskReport(scanRes) {
+  if (!scanRes || !scanRes.scanned) {
+    return '⚠️ [Security Notice] SkillSpector security scan skipped or not available.';
+  }
+  if (scanRes.safe) {
+    return '✅ [Security Verified] No security vulnerabilities detected by SkillSpector.';
+  }
+
+  const lines = [];
+  const sevColor = (scanRes.hasCriticalOrHigh || scanRes.severity === 'CRITICAL' || scanRes.severity === 'HIGH') ? '\x1b[31m' : '\x1b[33m';
+  lines.push(`${sevColor}🛡️ [SkillSpector Security Assessment] Severity: ${scanRes.severity} | Score: ${scanRes.score}\x1b[0m`);
+  
+  if (scanRes.criticalOrHighFindings && scanRes.criticalOrHighFindings.length > 0) {
+    lines.push(`\x1b[31m🚨 CRITICAL / HIGH Alerts Detected (${scanRes.criticalOrHighFindings.length} issue(s)):\x1b[0m`);
+    scanRes.criticalOrHighFindings.forEach((i, idx) => {
+      const file = i.location ? (i.location.file || 'unknown') : (i.file || 'unknown');
+      const line = i.location && i.location.line ? `:${i.location.line}` : '';
+      lines.push(`  ${idx + 1}. [${(i.severity || 'HIGH').toUpperCase()}] ${i.id || 'Vulnerability'}: ${i.pattern || i.finding || i.message || ''} (File: ${file}${line})`);
+    });
+  }
+
+  if (scanRes.issues && scanRes.issues.length > 0) {
+    const otherIssues = scanRes.issues.filter(i => {
+      const sev = (i.severity || '').toUpperCase();
+      return sev !== 'CRITICAL' && sev !== 'HIGH';
+    });
+    if (otherIssues.length > 0) {
+      lines.push(`\x1b[33m⚠️ Other Findings (${otherIssues.length} issue(s)):\x1b[0m`);
+      otherIssues.forEach((i, idx) => {
+        const file = i.location ? (i.location.file || 'unknown') : (i.file || 'unknown');
+        const line = i.location && i.location.line ? `:${i.location.line}` : '';
+        lines.push(`  ${idx + 1}. [${(i.severity || 'MEDIUM').toUpperCase()}] ${i.id || 'Finding'}: ${i.pattern || i.finding || i.message || ''} (File: ${file}${line})`);
+      });
+    }
+  } else if (scanRes.findingsSummary) {
+    lines.push(scanRes.findingsSummary);
+  }
+
+  return lines.join('\n');
 }
 
 // Scan workspace directory recursively up to maxDepth
