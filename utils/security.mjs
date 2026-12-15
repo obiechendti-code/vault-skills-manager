@@ -164,7 +164,7 @@ export function scanSkillSafe(dirPath, { timeoutMs, runner = spawnSync } = {}) {
     scanner = 'uvx';
     status = attempt(
       'uvx',
-      ['--from', 'git+https://github.com/NVIDIA/skillspector.git', 'skillspector', 'scan', '--no-llm', '--format', 'json', safeDirPath],
+      ['--python', '3.12', '--from', 'git+https://github.com/NVIDIA/skillspector.git', 'skillspector', 'scan', '--no-llm', '--format', 'json', safeDirPath],
       'uvx'
     );
     if (status === 'not-installed') {
@@ -185,6 +185,18 @@ export function detectScanner(runner = spawnSync) {
   if (runner('skillspector', ['--version'], { stdio: 'ignore' }).status === 0) return 'skillspector';
   if (runner('uvx', ['--version'], { stdio: 'ignore' }).status === 0) return 'uvx';
   return null;
+}
+
+export const SKILLSPECTOR_INSTALL_ARGS = ['tool', 'install', '--python', '3.12', 'git+https://github.com/NVIDIA/skillspector.git'];
+
+// Returns an error message naming missing uv/git and how to install them, or null if both exist.
+export function spectorInstallPrereqError(runner = spawnSync, platform = process.platform) {
+  const has = (cmd) => runner(cmd, ['--version'], { stdio: 'ignore' }).status === 0;
+  const win = platform === 'win32';
+  const missing = [];
+  if (!has('uv')) missing.push(`uv (${win ? 'winget install --id=astral-sh.uv -e' : 'see https://docs.astral.sh/uv/getting-started/installation/'})`);
+  if (!has('git')) missing.push(`git (${win ? 'winget install --id Git.Git -e --source winget' : 'install git with your system package manager'})`);
+  return missing.length ? `Cannot install SkillSpector, missing: ${missing.join('; ')}.` : null;
 }
 
 export function describeScannerAvailability(scanner) {

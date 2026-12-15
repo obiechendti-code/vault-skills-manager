@@ -303,7 +303,7 @@ export async function importSkill(repoUrlOrId, args) {
       console.log('\x1b[33m   No pre-install security scan was performed for this skill.\x1b[0m');
       if (scanRes.status === 'not-installed') {
         console.log('\x1b[36m   Install SkillSpector via:\x1b[0m');
-        console.log('\x1b[36m   uv tool install git+https://github.com/NVIDIA/skillspector.git\x1b[0m\n');
+        console.log('\x1b[36m   uv tool install --python 3.12 git+https://github.com/NVIDIA/skillspector.git\x1b[0m\n');
       }
     }
 

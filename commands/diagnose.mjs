@@ -7,7 +7,7 @@ import { spawnSync } from 'child_process';
 import { removePath } from '../utils/fs.mjs';
 import {
   scanSkillSafe, scanDirectory, findSkillRoots, describeScanStatus,
-  detectScanner, describeScannerAvailability
+  detectScanner, describeScannerAvailability, spectorInstallPrereqError, SKILLSPECTOR_INSTALL_ARGS
 } from '../utils/security.mjs';
 import { gitCloneError } from '../utils/git.mjs';
 import {
@@ -957,13 +957,18 @@ export async function onboard(onboardArgs) {
 
       if (shouldInstallSpector && !scannerAvailable()) {
         if (!quiet) console.log('[Onboarding] Installing NVIDIA SkillSpector...');
+        const prereqError = spectorInstallPrereqError();
+        if (prereqError) throw new Error(`${prereqError} Install them, or rerun without --skillspector install.`);
         const installCmd = spawnSync(
           'uv',
-          ['tool', 'install', 'git+https://github.com/NVIDIA/skillspector.git'],
+          SKILLSPECTOR_INSTALL_ARGS,
           { stdio: 'inherit' }
         );
         if (installCmd.status !== 0) {
-          throw new Error('SkillSpector installation failed. Install uv first or rerun without --skillspector install.');
+          throw new Error('SkillSpector installation failed (see uv output above). Rerun without --skillspector install to skip.');
+        }
+        if (detectScanner() !== 'skillspector' && !quiet) {
+          console.log('[Onboarding] skillspector is installed but not on PATH yet. Run `uv tool update-shell`, then open a new terminal.');
         }
       }
 

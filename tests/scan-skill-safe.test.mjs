@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scanSkillSafe, findSkillRoots, describeScanStatus } from '../utils/security.mjs';
+import { scanSkillSafe, findSkillRoots, describeScanStatus, spectorInstallPrereqError } from '../utils/security.mjs';
 import { gitCloneError } from '../utils/git.mjs';
 
 const enoent = () => ({ error: Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }), status: null });
@@ -20,6 +20,25 @@ test('scanSkillSafe: neither scanner installed => not-installed', () => {
   assert.equal(res.scanned, false);
   assert.equal(res.scanner, null);
   assert.match(describeScanStatus(res), /SkillSpector is not installed/);
+});
+
+test('scanSkillSafe: uvx fallback pins --python 3.12', () => {
+  const uvxArgs = [];
+  scanSkillSafe('/tmp/x', { runner: (cmd, a) => { if (cmd === 'uvx') uvxArgs.push(...a); return enoent(); } });
+  assert.deepEqual(uvxArgs.slice(0, 2), ['--python', '3.12']);
+});
+
+test('spectorInstallPrereqError: names missing tools per platform, null when present', () => {
+  const only = (have) => (cmd) => (cmd === have ? { status: 0 } : enoent());
+  const none = spectorInstallPrereqError(enoent, 'win32');
+  assert.match(none, /uv \(winget install --id=astral-sh\.uv -e\)/);
+  assert.match(none, /git \(winget install --id Git\.Git -e --source winget\)/);
+  const noGit = spectorInstallPrereqError(only('uv'), 'linux');
+  assert.doesNotMatch(noGit, /uv \(/);
+  assert.match(noGit, /system package manager/);
+  const noUv = spectorInstallPrereqError(only('git'), 'linux');
+  assert.match(noUv, /docs\.astral\.sh\/uv\/getting-started\/installation/);
+  assert.equal(spectorInstallPrereqError(() => ({ status: 0 }), 'linux'), null);
 });
 
 test('scanSkillSafe: ETIMEDOUT => timeout', () => {
