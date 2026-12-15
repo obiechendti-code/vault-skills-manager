@@ -57,7 +57,12 @@ test('formatSecurityRiskReport returns safe notice when scan is clean', () => {
   assert.match(report, /No security vulnerabilities detected/);
 });
 
-test('AGENTS.md includes the SkillSpector Security Alert Rule', () => {
+// AGENTS.md lives in the parent workspace, outside this repo. Skip in clean checkouts (CI, npm publish).
+const agentsMdSkip = fs.existsSync(agentsMdUrl)
+  ? false
+  : 'parent workspace .agents/AGENTS.md not present (clean checkout)';
+
+test('AGENTS.md includes the SkillSpector Security Alert Rule', { skip: agentsMdSkip }, () => {
   const agentsContent = fs.readFileSync(agentsMdUrl, 'utf8');
   assert.match(agentsContent, /SkillSpector Security Alert Rule/);
   assert.match(agentsContent, /CRITICAL/);
