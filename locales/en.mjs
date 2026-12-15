@@ -21,8 +21,8 @@ export default {
     },
     sync: {
       summary: 'Symlink configured skills and prune inactive ones',
-      syntax: 'vsk sync [--quiet]',
-      desc: 'Create symbolic links or junctions to dynamically load skills from Vault into each target directory of the project: .agent/skills/ (target agent, default) and/or .claude/skills/ (target claude, set via the profile targets field or vsk init --targets).'
+      syntax: 'vsk sync [--quiet] [--dry-run]',
+      desc: 'Create symbolic links or junctions to dynamically load skills from Vault into each target directory of the project: .agent/skills/ (target agent, default) and/or .claude/skills/ (target claude, set via the profile targets field or vsk init --targets). --dry-run prints the planned actions (prefixed [dry-run]) without changing any files or the state file; the exit code mirrors a real sync.'
     },
     add: {
       summary: 'Add a single skill to profile and sync',

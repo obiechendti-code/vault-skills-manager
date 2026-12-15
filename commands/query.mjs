@@ -10,7 +10,7 @@ import { normalizeSkillsShCandidate } from '../utils/recommendations.mjs';
 import { locales, getLocale } from '../locales/index.mjs';
 import {
   VAULT_SKILLS_DIR, VAULT_CATALOG_FILE, PROFILE_FILE,
-  getWorkspaceSkillsDir, getStateFile, resolveTargets
+  getWorkspaceSkillsDir, getStateFile, resolveTargets, hasBothAgentDirs, BOTH_AGENT_DIRS_WARNING
 } from '../utils/config.mjs';
 import { isValidSkillName, readJsonFile } from '../utils/data.mjs';
 import { fetchSkillsApi } from '../utils/skills-api.mjs';
@@ -24,6 +24,7 @@ export function list() {
 
 export function status() {
   console.log('Status:');
+  if (hasBothAgentDirs()) console.warn(BOTH_AGENT_DIRS_WARNING);
   const stateFile = getStateFile();
   if (fs.existsSync(stateFile)) {
     const state = readJsonFile(stateFile);

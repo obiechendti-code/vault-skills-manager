@@ -28,8 +28,15 @@ export async function runCli(rawArgs = process.argv.slice(2)) {
     process.exit(1);
   }
 
+  if (command !== 'help' && args.slice(1).some(a => a === '--help' || a === '-h')) {
+    commands.help(command);
+    return;
+  }
+
   const isQuiet = args.includes('--quiet');
-  if (command === 'explain') {
+  if (command === 'sync') {
+    commands.sync(isQuiet, { dryRun: args.includes('--dry-run') });
+  } else if (command === 'explain') {
     await commands.explain(args[1], args.slice(2));
   } else if (command === 'help') {
     commands.help(args[1]);

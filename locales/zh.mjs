@@ -21,8 +21,8 @@ export default {
     },
     sync: {
       summary: '同步設定的技能至工作區，並剪除不活躍的連結',
-      syntax: 'vsk sync [--quiet]',
-      desc: '建立符號連結（symlink）或目錄連結（junction）將 Vault 中的技能動態載入專案的各個目標資料夾：.agent/skills/（target agent，預設）及／或 .claude/skills/（target claude，透過 profile 的 targets 欄位或 vsk init --targets 設定）。'
+      syntax: 'vsk sync [--quiet] [--dry-run]',
+      desc: '建立符號連結（symlink）或目錄連結（junction）將 Vault 中的技能動態載入專案的各個目標資料夾：.agent/skills/（target agent，預設）及／或 .claude/skills/（target claude，透過 profile 的 targets 欄位或 vsk init --targets 設定）。--dry-run 只列出預計執行的動作（以 [dry-run] 開頭），不會變更任何檔案或狀態檔；結束代碼與實際執行相同。'
     },
     add: {
       summary: '新增單一技能至設定檔並執行同步',

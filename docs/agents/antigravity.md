@@ -2,13 +2,13 @@
 
 ## Install
 
-Antigravity-related skills may exist in:
+Antigravity's global skills path is:
 
 ```text
-~/.gemini/antigravity/skills/
+~/.gemini/config/skills/
 ```
 
-This path is supported by vsk inventory as a known location. Confirm current Antigravity behavior if your installation uses a different directory.
+`~/.gemini/antigravity/skills/` is a legacy, pre-migration directory. `vsk inventory` still scans it and reports its entries as `antigravity-legacy`; vsk does not link new skills there. `vsk doctor` warns if your configured global skills directory still points at the legacy path.
 
 Run the wizard and select Antigravity, or use:
 

@@ -15,7 +15,7 @@ import {
 } from '../utils/source-metadata.mjs';
 import { locales, getLocale } from '../locales/index.mjs';
 import {
-  PROFILE_FILE, VAULT_SKILLS_DIR, VAULT_CATALOG_FILE,
+  PROFILE_FILE, VAULT_SKILLS_DIR, VAULT_CATALOG_FILE, reportMissingProfile
 } from '../utils/config.mjs';
 import { isValidSkillName, readJsonFile } from '../utils/data.mjs';
 import { fetchSkillsApi } from '../utils/skills-api.mjs';
@@ -26,10 +26,7 @@ export function add(skillName) {
     console.error('Error: Invalid skill name.');
     process.exit(1);
   }
-  if (!fs.existsSync(PROFILE_FILE)) {
-    console.error('Profile not found.');
-    process.exit(1);
-  }
+  if (!fs.existsSync(PROFILE_FILE)) reportMissingProfile();
   if (!fs.existsSync(path.join(VAULT_SKILLS_DIR, skillName))) {
     console.error(`Skill '${skillName}' not found in vault. Try importing it first.`);
     process.exit(1);
@@ -59,7 +56,7 @@ export function remove(skillName) {
     console.error('Error: Invalid skill name.');
     process.exit(1);
   }
-  if (!fs.existsSync(PROFILE_FILE)) return;
+  if (!fs.existsSync(PROFILE_FILE)) reportMissingProfile();
   const profileData = readJsonFile(PROFILE_FILE);
   profileData.skills = profileData.skills.filter(s => s !== skillName);
   fs.writeFileSync(PROFILE_FILE, JSON.stringify(profileData, null, 2));

@@ -172,7 +172,7 @@ If the user types a command starting with `/vsk` or `vsk` (e.g., `/vsk status`, 
 ## Command Reference
 
 - **`init [--type <description>] [--capabilities <list>] [--targets <list>]`**: Record user-confirmed project needs and create an empty project profile (use `--targets agent,claude` to also link into `.claude/skills/`).
-- **`sync [--quiet]`**: Symlink/junction configured skills from Vault into every dir in the profile `targets` (`agent` = `.agents/skills/` if present, else `.agent/skills/`; `claude` = `.claude/skills/`; default `["agent"]`) and prune inactive ones. Removing a target and syncing removes vsk links from that dir.
+- **`sync [--quiet] [--dry-run]`**: Symlink/junction configured skills from Vault into every dir in the profile `targets` (`agent` = `.agents/skills/` if present, else `.agent/skills/`; `claude` = `.claude/skills/`; default `["agent"]`) and prune inactive ones. Removing a target and syncing removes vsk links from that dir. `--dry-run` prints planned actions prefixed `[dry-run]` without changing files or state; exit code mirrors a real sync.
 - **`recommend [--type <description>] [--capabilities <list>] [--json]`**: Search from confirmed needs and report exact Vault source state.
 - **`add <skill>`**: Add a single skill to profile and sync.
 - **`remove <skill>`**: Remove a single skill from profile and sync.
