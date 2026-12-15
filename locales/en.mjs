@@ -81,7 +81,7 @@ export default {
       summary: 'Analyze, explain and audit a remote/local skill',
       syntax: 'vsk explain <url-or-path> [--ai]',
       desc: 'Parse, explain, and audit a remote (GitHub repository or raw markdown URL) or local skill.',
-      note: 'Automatically performs structure parsing and security scanning. If GEMINI_API_KEY is configured and --ai flag is passed, calls AI for semantic analysis.'
+      note: 'Automatically performs structure parsing and security scanning. Only when --ai is passed (requires GEMINI_API_KEY), calls the Gemini API for semantic analysis; the skill content is sent to Gemini.'
     },
     list: {
       summary: 'List all available skills in Vault',

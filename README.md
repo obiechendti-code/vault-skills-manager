@@ -43,7 +43,7 @@ Feature-specific dependencies:
 | Import or update GitHub skills | Git and network access. |
 | Import or search skills through `skills.sh` | Network access; `VERCEL_OIDC_TOKEN` may be required if the API asks for authentication. |
 | Pre-install security scans | NVIDIA SkillSpector, or `uv`/`uvx` so `vsk` can run it on demand. |
-| `vsk explain --ai` | `GEMINI_API_KEY`; optionally `GEMINI_MODEL`. |
+| `vsk explain --ai` | `GEMINI_API_KEY`; optionally `GEMINI_MODEL`. Only runs when `--ai` is passed; the skill content is sent to the Gemini API. |
 
 SkillSpector is recommended before importing third-party skills. You can still complete basic onboarding without it.
 

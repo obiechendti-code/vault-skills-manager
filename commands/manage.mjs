@@ -3,7 +3,8 @@ import path from 'path';
 import os from 'os';
 import { execSync, spawnSync } from 'child_process';
 import { copyDir, removePath } from '../utils/fs.mjs';
-import { scanSkillSafe, formatSecurityRiskReport } from '../utils/security.mjs';
+import { scanSkillSafe, formatSecurityRiskReport, describeScanStatus } from '../utils/security.mjs';
+import { gitCloneError } from '../utils/git.mjs';
 import {
   buildImportMetadata,
   buildSkillsShImportMetadata,
@@ -191,7 +192,10 @@ export async function importSkill(repoUrlOrId, args) {
       const scanRes = scanSkillSafe(tmpDir);
       const hasForce = args.includes('--force');
       if (!scanRes.scanned && args.includes('--require-scan')) {
-        throw new Error('A required SkillSpector scan could not be completed.');
+        throw new Error(`A required SkillSpector scan could not be completed. ${describeScanStatus(scanRes)}`);
+      }
+      if (!scanRes.scanned) {
+        console.log(`\x1b[33m[Security Warning] ${describeScanStatus(scanRes)} Continuing without a scan.\x1b[0m`);
       }
       if (scanRes.scanned && !scanRes.safe) {
         console.log(`\n${formatSecurityRiskReport(scanRes)}\n`);
@@ -235,7 +239,7 @@ export async function importSkill(repoUrlOrId, args) {
   try {
     const gitClone = spawnSync('git', ['clone', repoUrlOrId, tmpDir], { stdio: 'pipe' });
     if (gitClone.status !== 0) {
-      throw new Error(gitClone.stderr ? gitClone.stderr.toString() : 'Git clone failed');
+      throw new Error(gitCloneError(gitClone));
     }
 
     const commitHash = execSync('git rev-parse HEAD', { cwd: tmpDir, stdio: 'pipe' }).toString().trim();
@@ -277,7 +281,7 @@ export async function importSkill(repoUrlOrId, args) {
     console.log('\n[Security] Scanning skill with SkillSpector before installation...');
     const scanRes = scanSkillSafe(skillSrcDir);
     if (!scanRes.scanned && args.includes('--require-scan')) {
-      throw new Error('A required SkillSpector scan could not be completed.');
+      throw new Error(`A required SkillSpector scan could not be completed. ${describeScanStatus(scanRes)}`);
     }
 
     // Check scan status
@@ -297,10 +301,13 @@ export async function importSkill(repoUrlOrId, args) {
     }
 
     if (!scanRes.scanned) {
-      console.log('\x1b[33m⚠️ [SECURITY WARNING] SkillSpector scan skipped or failed to run!\x1b[0m');
+      console.log('\x1b[33m⚠️ [SECURITY WARNING] SkillSpector scan did not complete!\x1b[0m');
+      console.log(`\x1b[33m   ${describeScanStatus(scanRes)}\x1b[0m`);
       console.log('\x1b[33m   No pre-install security scan was performed for this skill.\x1b[0m');
-      console.log('\x1b[36m   If SkillSpector is installed, please verify its command access, or install it via:\x1b[0m');
-      console.log('\x1b[36m   uv tool install git+https://github.com/NVIDIA/skillspector.git\x1b[0m\n');
+      if (scanRes.status === 'not-installed') {
+        console.log('\x1b[36m   Install SkillSpector via:\x1b[0m');
+        console.log('\x1b[36m   uv tool install git+https://github.com/NVIDIA/skillspector.git\x1b[0m\n');
+      }
     }
 
     // Move to targetDir if safe (or forced)
@@ -383,6 +390,9 @@ export async function update(skillName, updateArgs = []) {
       console.log('\n[Security] Scanning updated skill with SkillSpector...');
       const scanRes = scanSkillSafe(tmpDir);
       const hasForce = updateArgs.includes('--force');
+      if (!scanRes.scanned) {
+        console.log(`\x1b[33m[Security Warning] ${describeScanStatus(scanRes)} Continuing without a scan.\x1b[0m`);
+      }
       if (scanRes.scanned && !scanRes.safe) {
         console.log(`\n${formatSecurityRiskReport(scanRes)}\n`);
         if (hasForce) {
@@ -436,7 +446,7 @@ export async function update(skillName, updateArgs = []) {
   try {
     const gitClone = spawnSync('git', ['clone', repoUrl, tmpDir], { stdio: 'pipe' });
     if (gitClone.status !== 0) {
-      throw new Error(gitClone.stderr ? gitClone.stderr.toString() : 'Git clone failed');
+      throw new Error(gitCloneError(gitClone));
     }
 
     // Resolve the actual skill directory inside the cloned repo
@@ -492,7 +502,7 @@ export async function update(skillName, updateArgs = []) {
     }
 
     if (!scanRes.scanned) {
-      console.log('[Security] Note: SkillSpector is not installed. Pre-install security scan skipped.');
+      console.log(`[Security] ${describeScanStatus(scanRes)} Pre-install security scan skipped.`);
     }
 
     // Get commit hash

@@ -81,7 +81,7 @@ export default {
       summary: '分析、解釋並審查遠端或本地的技能',
       syntax: 'vsk explain <url-or-path> [--ai]',
       desc: '解析、說明並稽核遠端 (GitHub 倉庫 / Raw Markdown 網址) 或本地端的技能。',
-      note: '會自動剖析程式結構與進行安全風險評估。若設定了 GEMINI_API_KEY 且帶有 --ai 參數，將使用 AI 產生語意分析報告。'
+      note: '會自動剖析程式結構與進行安全風險評估。僅在帶有 --ai 參數時（需設定 GEMINI_API_KEY）才會呼叫 Gemini API 產生語意分析報告，技能內容會傳送至 Gemini。'
     },
     list: {
       summary: '列出保管庫中所有可用的技能',
