@@ -5,7 +5,11 @@ import readline from 'readline';
 import https from 'https';
 import { spawnSync } from 'child_process';
 import { removePath } from '../utils/fs.mjs';
-import { scanSkillSafe, scanDirectory } from '../utils/security.mjs';
+import {
+  scanSkillSafe, scanDirectory, findSkillRoots, describeScanStatus,
+  detectScanner, describeScannerAvailability
+} from '../utils/security.mjs';
+import { gitCloneError } from '../utils/git.mjs';
 import {
   buildRecommendationQuery,
   findLocalVaultCandidates,
@@ -395,9 +399,7 @@ export function doctor() {
   const nodeMajor = Number.parseInt(process.versions.node.split('.')[0], 10);
   const nodeSupported = nodeMajor >= 16;
   const gitAvailable = spawnSync('git', ['--version'], { stdio: 'ignore' }).status === 0;
-  const scannerReady =
-    spawnSync('skillspector', ['--version'], { stdio: 'ignore' }).status === 0 ||
-    spawnSync('uvx', ['--version'], { stdio: 'ignore' }).status === 0;
+  const scannerKind = detectScanner();
   const routerRequired = Boolean(CONFIGURED_AGENT && CONFIGURED_AGENT !== 'project-only');
   let routerReady = !routerRequired;
   if (routerRequired) {
@@ -420,7 +422,7 @@ export function doctor() {
   console.log(`Global Skills Target: ${CONFIGURED_AGENT === 'project-only' ? 'Project-only' : GLOBAL_SKILLS_DIR}`);
   console.log(`Router Link: ${routerRequired ? (routerReady ? 'OK' : 'Missing') : 'Not required'}`);
   console.log(`Git: ${gitAvailable ? 'Available' : 'Unavailable'}`);
-  console.log(`Security Scanner: ${scannerReady ? 'Available' : 'Optional / unavailable'}`);
+  console.log(`Security Scanner: ${scannerKind ? describeScannerAvailability(scannerKind) : 'Optional / not available'}`);
   console.log(`Profile Valid: ${fs.existsSync(PROFILE_FILE) ? 'Yes' : 'No'}`);
   let doctorTargets = [{ key: 'agent', dir: getWorkspaceSkillsDir() }];
   if (fs.existsSync(PROFILE_FILE)) {
@@ -900,19 +902,14 @@ export async function onboard(onboardArgs) {
   };
   const selectedGlobalDir = selectedAgent ? globalDirForAgent(selectedAgent) : null;
 
-  const scannerAvailable = () => {
-    const localScanner = spawnSync('skillspector', ['--version'], { stdio: 'ignore' });
-    if (localScanner.status === 0) return true;
-    const uvx = spawnSync('uvx', ['--version'], { stdio: 'ignore' });
-    return uvx.status === 0;
-  };
+  const scannerAvailable = () => detectScanner() !== null;
 
   const printPlan = ({ agent, globalDir, shouldInstallSpector, shouldInstallFindSkills }) => {
     console.log('\nInstallation plan:');
     console.log(`  Vault: ${VAULT_DIR}`);
     console.log(`  Agent: ${agent}`);
     console.log(`  Global router link: ${globalDir || 'Skipped (project-only)'}`);
-    console.log(`  Security scanner now: ${scannerAvailable() ? 'Available' : 'Unavailable'}`);
+    console.log(`  Security scanner now: ${describeScannerAvailability(detectScanner())}`);
     console.log(`  Install SkillSpector: ${shouldInstallSpector ? 'Yes' : 'No'}`);
     console.log(`  Import third-party find-skills: ${shouldInstallFindSkills ? 'Yes' : 'No'}`);
     if (shouldInstallFindSkills) {
@@ -1152,7 +1149,7 @@ export async function onboard(onboardArgs) {
   }
 }
 
-export async function explain(target, args) {
+export async function explain(target, args = []) {
   if (!target) {
     console.error('Error: Please provide a URL (GitHub repository or raw SKILL.md) or a local path.');
     console.error('Usage: vsk explain <url-or-path> [--ai]');
@@ -1164,57 +1161,64 @@ export async function explain(target, args) {
   let tempDir = '';
   let isRawMdFile = false;
   let rawMdContent = '';
+  let tempRootName = '';
 
   const isUrl = target.startsWith('http://') || target.startsWith('https://');
 
-  if (isUrl) {
-    if (target.includes('raw.githubusercontent.com') || target.endsWith('.md')) {
-      console.log(`Downloading raw file: ${target}...`);
-      try {
-        rawMdContent = await fetchUrl(target);
-        isRawMdFile = true;
-      } catch (e) {
-        console.error(`Failed to download file: ${e.message}`);
-        process.exit(1);
-      }
-    } else {
-      const parsedUrl = parseRepoUrl(target);
-      tempDir = path.join(os.tmpdir(), `vsk-explain-${Date.now()}`);
-      console.log(`Cloning repository ${parsedUrl.repoUrl} for inspection...`);
-      try {
+  try {
+    if (isUrl) {
+      if (target.includes('raw.githubusercontent.com') || target.endsWith('.md')) {
+        console.log(`Downloading raw file: ${target}...`);
+        try {
+          rawMdContent = await fetchUrl(target);
+          isRawMdFile = true;
+        } catch (e) {
+          console.error(`Failed to download file: ${e.message}`);
+          process.exitCode = 1;
+          return;
+        }
+      } else {
+        const parsedUrl = parseRepoUrl(target);
+        tempDir = path.join(os.tmpdir(), `vsk-explain-${Date.now()}`);
+        isTemp = true;
+        tempRootName = path.basename(parsedUrl.repoUrl.replace(/[\\/]+$/, '')).replace(/\.git$/, '') || 'unknown-repo';
+        console.log(`Cloning repository ${parsedUrl.repoUrl} for inspection...`);
         const gitClone = spawnSync('git', ['clone', '--depth', '1', parsedUrl.repoUrl, tempDir], { stdio: 'pipe' });
         if (gitClone.status !== 0) {
-          throw new Error(gitClone.stderr ? gitClone.stderr.toString() : 'Git clone failed');
+          console.error(`Failed to clone repository: ${gitCloneError(gitClone)}`);
+          process.exitCode = 1;
+          return;
         }
         if (parsedUrl.subPath) {
           skillDir = path.join(tempDir, parsedUrl.subPath);
           if (!fs.existsSync(skillDir)) {
-            throw new Error(`Sub-path '${parsedUrl.subPath}' not found in cloned repository.`);
+            console.error(`Failed to clone repository: Sub-path '${parsedUrl.subPath}' not found in cloned repository.`);
+            process.exitCode = 1;
+            return;
           }
         } else {
           skillDir = tempDir;
         }
-        isTemp = true;
-      } catch (e) {
-        console.error(`Failed to clone repository: ${e.message}`);
-        if (fs.existsSync(tempDir)) removePath(tempDir);
-        process.exit(1);
+      }
+    } else {
+      skillDir = path.resolve(target);
+      if (!fs.existsSync(skillDir)) {
+        console.error(`Error: Local path '${skillDir}' does not exist.`);
+        process.exitCode = 1;
+        return;
       }
     }
-  } else {
-    skillDir = path.resolve(target);
-    if (!fs.existsSync(skillDir)) {
-      console.error(`Error: Local path '${skillDir}' does not exist.`);
-      process.exit(1);
-    }
-  }
 
-  try {
     let skillName = 'Unknown';
     let description = 'No description provided';
-    let hasSkillMd = false;
     let frontmatter = {};
     let bodyText = '';
+    let inspectDir = null; // directory shown in the structure listing / scanned
+    let scanSkip = ''; // reason the scan is skipped (empty = scan inspectDir)
+    let noSkillMd = false;
+
+    const displayNameFor = (dir) =>
+      (isTemp && path.resolve(dir) === path.resolve(tempDir)) ? tempRootName : path.basename(dir);
 
     if (isRawMdFile) {
       const parsed = parseSkillMdContent(rawMdContent);
@@ -1222,7 +1226,6 @@ export async function explain(target, args) {
       description = parsed.frontmatter.description || 'No description';
       frontmatter = parsed.frontmatter;
       bodyText = parsed.body;
-      hasSkillMd = true;
     } else {
       const stat = fs.statSync(skillDir);
       if (stat.isFile() && skillDir.endsWith('.md')) {
@@ -1232,24 +1235,41 @@ export async function explain(target, args) {
         description = parsed.frontmatter.description || 'No description';
         frontmatter = parsed.frontmatter;
         bodyText = parsed.body;
-        hasSkillMd = true;
+        scanSkip = 'single markdown file (not a skill directory)';
       } else if (stat.isDirectory()) {
-        const possiblePaths = [
-          path.join(skillDir, 'SKILL.md'),
-          path.join(skillDir, 'skill.md'),
-          path.join(skillDir, 'README.md'),
-          path.join(skillDir, 'readme.md')
-        ];
-        for (const p of possiblePaths) {
-          if (fs.existsSync(p)) {
-            const content = fs.readFileSync(p, 'utf8');
-            const parsed = parseSkillMdContent(content);
-            skillName = parsed.frontmatter.name || path.basename(skillDir);
-            description = parsed.frontmatter.description || 'No description';
-            frontmatter = parsed.frontmatter;
-            bodyText = parsed.body;
-            hasSkillMd = true;
-            break;
+        const roots = findSkillRoots(skillDir);
+        if (roots.length > 1) {
+          console.error(`Found ${roots.length} skills in ${target}:`);
+          for (const r of roots) {
+            console.error(`  - ${path.relative(skillDir, r).replace(/\\/g, '/')}`);
+          }
+          console.error('Please rerun vsk explain with the sub-path URL (e.g. https://github.com/<owner>/<repo>/tree/<branch>/<path>) or a local path to one skill.');
+          process.exitCode = 1;
+          return;
+        }
+        if (roots.length === 1) {
+          inspectDir = roots[0];
+          const content = fs.readFileSync(path.join(inspectDir, 'SKILL.md'), 'utf8');
+          const parsed = parseSkillMdContent(content);
+          skillName = parsed.frontmatter.name || displayNameFor(inspectDir);
+          description = parsed.frontmatter.description || 'No description';
+          frontmatter = parsed.frontmatter;
+          bodyText = parsed.body;
+        } else {
+          noSkillMd = true;
+          inspectDir = skillDir;
+          skillName = displayNameFor(skillDir);
+          scanSkip = 'No SKILL.md found';
+          for (const p of ['skill.md', 'README.md', 'readme.md']) {
+            const fp = path.join(skillDir, p);
+            if (fs.existsSync(fp)) {
+              const parsed = parseSkillMdContent(fs.readFileSync(fp, 'utf8'));
+              description = parsed.frontmatter.description || 'No description';
+              frontmatter = parsed.frontmatter;
+              bodyText = parsed.body;
+              console.log(`Note: No SKILL.md found; falling back to ${p} for the summary.`);
+              break;
+            }
           }
         }
       }
@@ -1259,16 +1279,19 @@ export async function explain(target, args) {
     console.log('   Agent Skill Inspection Report (技能理解與解釋報告)');
     console.log('======================================================');
     console.log(`📂 Source: ${target}`);
-    console.log(`🏷️  Skill Name: \x1b[36m${skillName}\x1b[0m`);
+    if (inspectDir && !noSkillMd && path.resolve(inspectDir) !== path.resolve(skillDir)) {
+      console.log(`📍 Skill Path: ${path.relative(skillDir, inspectDir).replace(/\\/g, '/')}`);
+    }
+    console.log(`🏷️  Skill Name: \x1b[36m${skillName}\x1b[0m${noSkillMd ? ' (No SKILL.md found)' : ''}`);
     console.log(`📝 Description: ${description}`);
     console.log('------------------------------------------------------');
 
-    if (!isRawMdFile && fs.statSync(skillDir).isDirectory()) {
-      const files = fs.readdirSync(skillDir);
+    if (inspectDir) {
+      const files = fs.readdirSync(inspectDir);
       console.log('📁 Skill Directory Structure:');
       files.forEach(f => {
         if (f.startsWith('.')) return;
-        const fp = path.join(skillDir, f);
+        const fp = path.join(inspectDir, f);
         const fstat = fs.statSync(fp);
         if (fstat.isDirectory()) {
           const subfiles = fs.readdirSync(fp).slice(0, 5);
@@ -1294,35 +1317,43 @@ export async function explain(target, args) {
 
     if (!isRawMdFile) {
       console.log('🛡️  Security Risk Assessment (SkillSpector):');
-      const scanRes = scanSkillSafe(skillDir);
-      if (scanRes.scanned) {
-        if (scanRes.safe) {
-          console.log('  Status: \x1b[32mPASS (No issues found)\x1b[0m');
-        } else {
-          console.log(`  Status: \x1b[31mFAIL (Risk Score: ${scanRes.score}, Severity: ${scanRes.severity})\x1b[0m`);
-          console.log(`  Findings:\n${scanRes.findingsSummary.split('\n').map(l => '    ' + l).join('\n')}`);
-        }
+      if (scanSkip || !inspectDir) {
+        console.log(`  Status: \x1b[33mNot scanned: ${scanSkip || 'nothing to scan'}\x1b[0m`);
       } else {
-        console.log('  Status: \x1b[33mNot Scanned (SkillSpector not available)\x1b[0m');
+        const scanRes = scanSkillSafe(inspectDir);
+        if (scanRes.scanned) {
+          if (scanRes.safe) {
+            console.log('  Status: \x1b[32mPASS (No issues found)\x1b[0m');
+          } else {
+            console.log(`  Status: \x1b[31mFAIL (Risk Score: ${scanRes.score}, Severity: ${scanRes.severity})\x1b[0m`);
+            console.log(`  Findings:\n${scanRes.findingsSummary.split('\n').map(l => '    ' + l).join('\n')}`);
+          }
+        } else {
+          console.log(`  Status: \x1b[33m${describeScanStatus(scanRes)}\x1b[0m`);
+        }
       }
       console.log('------------------------------------------------------');
     }
 
-    const requestAi = args.includes('--ai') || process.env.GEMINI_API_KEY;
-    if (requestAi) {
-      console.log('🧠 Querying AI to analyze skill behavior and instructions...');
-      try {
-        const aiExplanation = await queryAiExplain(skillName, description, frontmatter, bodyText);
-        console.log('\n🤖 AI Explanation:');
-        console.log(aiExplanation);
-      } catch (err) {
-        console.error(`AI Analysis failed: ${err.message}`);
-        console.log('Falling back to static summary.');
+    if (args.includes('--ai')) {
+      if (!process.env.GEMINI_API_KEY) {
+        console.error('Error: --ai requires the GEMINI_API_KEY environment variable, which is not set. Falling back to static summary.');
         printStaticSummary(bodyText);
+      } else {
+        console.log('🧠 Querying AI to analyze skill behavior and instructions...');
+        try {
+          const aiExplanation = await queryAiExplain(skillName, description, frontmatter, bodyText);
+          console.log('\n🤖 AI Explanation:');
+          console.log(aiExplanation);
+        } catch (err) {
+          console.error(`AI Analysis failed: ${err.message}`);
+          console.log('Falling back to static summary.');
+          printStaticSummary(bodyText);
+        }
       }
     } else {
       printStaticSummary(bodyText);
-      console.log('\n💡 Tip: Set GEMINI_API_KEY environment variable or run with --ai flag to get a smart AI explanation of this skill.');
+      console.log('\n💡 Tip: Run with --ai (requires GEMINI_API_KEY) to get a smart AI explanation of this skill. Note: the content of the skill is sent to the Gemini API.');
     }
 
     console.log('======================================================');
@@ -1334,6 +1365,7 @@ export async function explain(target, args) {
 
   } catch (e) {
     console.error(`Analysis failed: ${e.message}`);
+    process.exitCode = 1;
   } finally {
     if (isTemp && tempDir && fs.existsSync(tempDir)) {
       removePath(tempDir);

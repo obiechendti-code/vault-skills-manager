@@ -43,7 +43,7 @@ Vault Skills Manager (`vsk`) 會依照不同專案載入需要的 AI agent skill
 | 匯入或更新 GitHub skills | Git 與網路連線。 |
 | 透過 `skills.sh` 搜尋或匯入 skills | 網路連線；如果 API 要求驗證，需設定 `VERCEL_OIDC_TOKEN`。 |
 | 安裝前安全掃描 | NVIDIA SkillSpector，或可讓 `vsk` 動態執行它的 `uv`/`uvx`。 |
-| `vsk explain --ai` | `GEMINI_API_KEY`；可選擇設定 `GEMINI_MODEL`。 |
+| `vsk explain --ai` | `GEMINI_API_KEY`；可選擇設定 `GEMINI_MODEL`。僅在加上 `--ai` 時才會呼叫；技能內容會傳送至 Gemini API。 |
 
 SkillSpector 建議在匯入第三方 skills 前安裝。基本 onboarding 不一定需要先安裝它。
 

@@ -197,7 +197,7 @@ If the user types a command starting with `/vsk` or `vsk` (e.g., `/vsk status`, 
 - **`global-list`**: List all globally linked skills.
 - **`onboard [options]`**: Preview and initialize the Vault, agent target, and optional integrations.
 - **`packs <list|explain>`**: Review built-in starter-pack guidance without auto-installing third-party skills.
-- **`explain <url-or-path> [--ai]`**: Inspect and analyze a remote (GitHub repository or raw markdown URL) or local skill's structure, metadata, security risk, and behavioral features. If `--ai` is provided and `GEMINI_API_KEY` is present, queries AI for a smart semantic explanation.
+- **`explain <url-or-path> [--ai]`**: Inspect and analyze a remote (GitHub repository or raw markdown URL) or local skill's structure, metadata, security risk, and behavioral features. AI explanation runs only when `--ai` is passed (requires `GEMINI_API_KEY`); the skill content is sent to the Gemini API. Without `--ai`, nothing is sent. If the target contains several skills, it lists them and exits non-zero; rerun with a sub-path URL or local path.
 - **`check <skill>`**: Query remote commit status, run security scans, and prompt for interactive updates.
 
 ### Localization Flags
