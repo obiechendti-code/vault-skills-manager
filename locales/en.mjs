@@ -15,14 +15,14 @@ export default {
   commands: {
     init: {
       summary: 'Confirm project needs and create an empty project profile',
-      syntax: 'vsk init [--type <description>] [--capabilities <list>]',
-      desc: 'Ask for or record the user-confirmed project type and capabilities without selecting, downloading, or activating skills.',
+      syntax: 'vsk init [--type <description>] [--capabilities <list>] [--targets <agent,claude>]',
+      desc: 'Ask for or record the user-confirmed project type and capabilities without selecting, downloading, or activating skills. --targets chooses where skills are linked: agent (.agent/skills or .agents/skills, default) and/or claude (.claude/skills, read by Claude Code).',
       example: 'vsk init --type "React web app" --capabilities "testing,accessibility"'
     },
     sync: {
       summary: 'Symlink configured skills and prune inactive ones',
       syntax: 'vsk sync [--quiet]',
-      desc: 'Create symbolic links or junctions to dynamically load skills from Vault into the project\'s .agent/skills/ directory.'
+      desc: 'Create symbolic links or junctions to dynamically load skills from Vault into each target directory of the project: .agent/skills/ (target agent, default) and/or .claude/skills/ (target claude, set via the profile targets field or vsk init --targets).'
     },
     add: {
       summary: 'Add a single skill to profile and sync',

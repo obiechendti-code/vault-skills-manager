@@ -12,7 +12,7 @@ Vault Skills Manager (`vsk`) 會依照不同專案載入需要的 AI agent skill
 ## vsk 可以做什麼
 
 - 建立本機 skill Vault：`~/.vsk-vault/`。
-- 將指定 skills 連結到專案：`.agent/skills/`。
+- 將指定 skills 連結到專案：`.agent/skills/`（或 `.agents/skills/`）；可透過 profile 的 `targets` 選項額外連結到 Claude Code 使用的 `.claude/skills/`。
 - 詢問並記錄使用者確認的專案類型與能力需求。
 - 透過 `find-skills` 或 skills.sh 搜尋候選 skills，再與 Vault 中的精確來源比對。
 - 匯入第三方 skills，保存來源頁面、下載網址、來源 ID 與版本資訊，並搭配安全掃描。
@@ -223,7 +223,7 @@ graph TD
     end
     subgraph 專案工作區
         C[.vsk/skill-profile.json]
-        A[.agent/skills/]
+        A[".agent/skills/ 與／或 .claude/skills/"]
     end
     R[find-skills 或 skills.sh] -->|候選與來源| V
     V -->|核准後 add / sync| A
@@ -231,7 +231,7 @@ graph TD
     G -->|router skill| C
 ```
 
-Vault 只存一份 skills。每個專案用 `.vsk/skill-profile.json` 記錄已確認需求與核准的 skills。推薦只產生候選；`import` 將外部內容安全地收入 Vault，`add` 將已受管理的 skill 加入 profile，`sync` 才會建立 `.agent/skills/` 連結。
+Vault 只存一份 skills。每個專案用 `.vsk/skill-profile.json` 記錄已確認需求與核准的 skills。推薦只產生候選；`import` 將外部內容安全地收入 Vault，`add` 將已受管理的 skill 加入 profile，`sync` 才會依 profile 的 `targets` 建立連結（預設 `["agent"]` 即 `.agent/skills/` 或 `.agents/skills/`；加入 `"claude"` 則同時連結到 `.claude/skills/`，例如 `vsk init --type "<類型>" --targets agent,claude`）。
 
 ## 未來規劃
 

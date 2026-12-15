@@ -17,7 +17,7 @@ import {
   VAULT_SKILLS_DIR, VAULT_DIR, VAULT_CATALOG_FILE, VSK_CONFIG_FILE,
   GLOBAL_SKILLS_DIR, CONFIGURED_AGENT, SUPPORTED_AGENTS, PACKAGE_ROOT,
   WORKSPACE_DIR, PROJECT_VSK_DIR, PROFILE_FILE,
-  setupVault, getWorkspaceSkillsDir, getAgentGlobalSkillsDir
+  setupVault, getWorkspaceSkillsDir, getAgentGlobalSkillsDir, parseTargetList, resolveTargets
 } from '../utils/config.mjs';
 import { isValidSkillName, readJsonFile } from '../utils/data.mjs';
 import { fetchSkillsApi } from '../utils/skills-api.mjs';
@@ -263,19 +263,35 @@ export function help(subcommand) {
 }
 
 function parseProjectOptions(args = []) {
-  const supported = new Set(['--type', '--capabilities']);
-  const result = { projectType: '', capabilities: [] };
+  const supported = new Set(['--type', '--capabilities', '--targets']);
+  const result = { projectType: '', capabilities: [], targets: null };
   for (let index = 0; index < args.length; index++) {
     const option = args[index];
     if (!supported.has(option)) {
       throw new Error(`Unknown option '${option}'.`);
     }
-    const value = args[index + 1];
+    let value = args[index + 1];
     if (!value || value.startsWith('--')) {
       throw new Error(`${option} requires a value.`);
     }
+    // List options also accept space-separated values. PowerShell splits an unquoted
+    // `agent,claude` into separate arguments, so gather them back into one list.
+    if (option === '--capabilities' || option === '--targets') {
+      while (args[index + 2] !== undefined && !args[index + 2].startsWith('--')) {
+        value = `${value},${args[index + 2]}`;
+        index++;
+      }
+    }
     if (option === '--type') result.projectType = value.trim();
     if (option === '--capabilities') result.capabilities = parseCapabilityList(value);
+    if (option === '--targets') {
+      const { keys, unknown } = parseTargetList(value);
+      if (unknown.length > 0) {
+        throw new Error(`Unknown target '${unknown.join(', ')}'. Supported targets: agent, claude.`);
+      }
+      if (keys.length === 0) throw new Error('--targets requires at least one target (agent, claude).');
+      result.targets = keys;
+    }
     index++;
   }
   return result;
@@ -310,7 +326,7 @@ export async function init(initArgs = []) {
     options = parseProjectOptions(initArgs);
   } catch (error) {
     console.error(`Error: ${error.message}`);
-    console.error('Usage: vsk init --type "<project type>" [--capabilities "testing,accessibility"]');
+    console.error('Usage: vsk init --type "<project type>" [--capabilities "testing,accessibility"] [--targets agent,claude]');
     process.exitCode = 1;
     return false;
   }
@@ -318,11 +334,11 @@ export async function init(initArgs = []) {
   if (!options.projectType) {
     if (!process.stdin.isTTY) {
       console.error('Error: --type is required in non-interactive mode.');
-      console.error('Usage: vsk init --type "<project type>" [--capabilities "testing,accessibility"]');
+      console.error('Usage: vsk init --type "<project type>" [--capabilities "testing,accessibility"] [--targets agent,claude]');
       process.exitCode = 1;
       return false;
     }
-    options = await askProjectQuestions();
+    options = { ...(await askProjectQuestions()), targets: options.targets };
   }
 
   if (!options.projectType) {
@@ -339,6 +355,7 @@ export async function init(initArgs = []) {
     mode: 'symlink',
     maxSkills: 12
   };
+  if (options.targets) profile.targets = options.targets;
   fs.mkdirSync(PROJECT_VSK_DIR, { recursive: true });
   fs.writeFileSync(PROFILE_FILE, JSON.stringify(profile, null, 2));
   console.log(`Initialized project profile at ${PROFILE_FILE}`);
@@ -405,7 +422,11 @@ export function doctor() {
   console.log(`Git: ${gitAvailable ? 'Available' : 'Unavailable'}`);
   console.log(`Security Scanner: ${scannerReady ? 'Available' : 'Optional / unavailable'}`);
   console.log(`Profile Valid: ${fs.existsSync(PROFILE_FILE) ? 'Yes' : 'No'}`);
-  console.log(`Workspace Skills: ${getWorkspaceSkillsDir()}`);
+  let doctorTargets = [{ key: 'agent', dir: getWorkspaceSkillsDir() }];
+  if (fs.existsSync(PROFILE_FILE)) {
+    try { doctorTargets = resolveTargets(readJsonFile(PROFILE_FILE), { quiet: true }); } catch {}
+  }
+  doctorTargets.forEach(t => console.log(`Workspace Skills (${t.key}): ${t.dir}`));
 
   if (!nodeSupported || !vaultExists || !catalogExists || !onboarded || !configExists || !routerReady) {
     console.error('Setup is incomplete. Run "vsk onboard" to finish installation.');

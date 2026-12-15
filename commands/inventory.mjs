@@ -2,8 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { normalizePath } from '../utils/fs.mjs';
+import { readJsonFile } from '../utils/data.mjs';
 import {
-  GLOBAL_SKILLS_DIR, CONFIGURED_AGENT, WORKSPACE_DIR, getWorkspaceSkillsDir
+  GLOBAL_SKILLS_DIR, CONFIGURED_AGENT, WORKSPACE_DIR, getWorkspaceSkillsDir, resolveTargets, PROFILE_FILE
 } from '../utils/config.mjs';
 
 function getEntryType(stats) {
@@ -74,7 +75,8 @@ export function buildInventory(options = {}) {
     { platform: 'antigravity', locationKind: 'global', dir: path.join(os.homedir(), '.gemini', 'antigravity', 'skills') },
     { platform: 'codex', locationKind: 'global', dir: path.join(codexHome, 'skills') },
     { platform: 'workspace', locationKind: 'workspace', dir: path.join(WORKSPACE_DIR, '.agent', 'skills') },
-    { platform: 'workspace', locationKind: 'workspace', dir: path.join(WORKSPACE_DIR, '.agents', 'skills') }
+    { platform: 'workspace', locationKind: 'workspace', dir: path.join(WORKSPACE_DIR, '.agents', 'skills') },
+    { platform: 'workspace', locationKind: 'workspace', dir: path.join(WORKSPACE_DIR, '.claude', 'skills') }
   ];
   if (process.env.GLOBAL_SKILLS_DIR || (CONFIGURED_AGENT && CONFIGURED_AGENT !== 'project-only')) {
     candidates.unshift({
@@ -85,11 +87,15 @@ export function buildInventory(options = {}) {
   }
 
   if (!all) {
-    candidates.splice(0, candidates.length, {
+    let workspaceTargets = [{ key: 'agent', dir: getWorkspaceSkillsDir() }];
+    if (fs.existsSync(PROFILE_FILE)) {
+      try { workspaceTargets = resolveTargets(readJsonFile(PROFILE_FILE), { quiet: true }); } catch {}
+    }
+    candidates.splice(0, candidates.length, ...workspaceTargets.map(t => ({
       platform: 'workspace',
       locationKind: 'workspace',
-      dir: getWorkspaceSkillsDir()
-    });
+      dir: t.dir
+    })));
   }
 
   const seenDirs = new Set();
@@ -105,8 +111,18 @@ export function buildInventory(options = {}) {
   for (const skill of skills) {
     nameCounts.set(skill.name, (nameCounts.get(skill.name) || 0) + 1);
   }
+  // The same Vault skill linked into several workspace targets is not a conflict.
+  const sameLinkedSkill = name => {
+    const group = skills.filter(s => s.name === name);
+    if (!group.every(s => s.entryType === 'link')) return false;
+    try {
+      return new Set(group.map(s => fs.realpathSync.native(s.path))).size === 1;
+    } catch {
+      return false;
+    }
+  };
   for (const skill of skills) {
-    if (nameCounts.get(skill.name) > 1) {
+    if (nameCounts.get(skill.name) > 1 && !sameLinkedSkill(skill.name)) {
       skill.riskHints.push('duplicate-skill-name');
     }
   }

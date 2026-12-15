@@ -12,7 +12,7 @@ This helps reduce prompt bloat, avoid unrelated skill rules, and keep agent work
 ## What vsk Does
 
 - Creates a local skill Vault at `~/.vsk-vault/`.
-- Links selected skills into a project at `.agent/skills/`.
+- Links selected skills into a project at `.agent/skills/` (or `.agents/skills/`), and optionally `.claude/skills/` for Claude Code via the profile `targets` option.
 - Records the project type and capabilities confirmed by the user.
 - Discovers candidates through `find-skills` or skills.sh, then compares their exact sources with Vault metadata.
 - Imports third-party skills with source page, download URL, source ID, revision metadata, and security scanning.
@@ -223,7 +223,7 @@ graph TD
     end
     subgraph Workspace
         C[.vsk/skill-profile.json]
-        A[.agent/skills/]
+        A[".agent/skills/ and/or .claude/skills/"]
     end
     R[find-skills or skills.sh] -->|Candidates and sources| V
     V -->|Approved add / sync| A
@@ -231,7 +231,7 @@ graph TD
     G -->|Router skill| C
 ```
 
-The Vault stores each managed skill once. Each project keeps confirmed needs and approved skills in `.vsk/skill-profile.json`. Recommendation only produces candidates; `import` safely stores external content, `add` updates the project profile, and `sync` creates workspace links under `.agent/skills/`.
+The Vault stores each managed skill once. Each project keeps confirmed needs and approved skills in `.vsk/skill-profile.json`. Recommendation only produces candidates; `import` safely stores external content, `add` updates the project profile, and `sync` creates workspace links under each target in the profile `targets` list (default `["agent"]` = `.agent/skills/` or `.agents/skills/`; add `"claude"` for `.claude/skills/`, e.g. `vsk init --type "<type>" --targets agent,claude`).
 
 ## Roadmap
 
