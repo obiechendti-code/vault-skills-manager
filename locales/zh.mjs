@@ -15,14 +15,14 @@ export default {
   commands: {
     init: {
       summary: '確認專案需求並建立空白專案設定檔',
-      syntax: 'vsk init [--type <描述>] [--capabilities <清單>]',
-      desc: '詢問或記錄使用者確認的專案類型與能力需求，不會選取、下載或啟用任何 skill。',
+      syntax: 'vsk init [--type <描述>] [--capabilities <清單>] [--targets <agent,claude>]',
+      desc: '詢問或記錄使用者確認的專案類型與能力需求，不會選取、下載或啟用任何 skill。--targets 指定連結目的地：agent（.agent/skills 或 .agents/skills，預設）及／或 claude（.claude/skills，供 Claude Code 讀取）。',
       example: 'vsk init --type "React 網頁應用程式" --capabilities "測試,無障礙"'
     },
     sync: {
       summary: '同步設定的技能至工作區，並剪除不活躍的連結',
       syntax: 'vsk sync [--quiet]',
-      desc: '建立符號連結（symlink）或目錄連結（junction）將 Vault 中的技能動態載入專案的 .agent/skills/ 中。'
+      desc: '建立符號連結（symlink）或目錄連結（junction）將 Vault 中的技能動態載入專案的各個目標資料夾：.agent/skills/（target agent，預設）及／或 .claude/skills/（target claude，透過 profile 的 targets 欄位或 vsk init --targets 設定）。'
     },
     add: {
       summary: '新增單一技能至設定檔並執行同步',

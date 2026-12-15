@@ -5,7 +5,7 @@ export function printGeneralHelp() {
   console.log(t.usage);
 
   console.log(t.coreCommandsTitle);
-  console.log(`  init --type <text>   ${t.commands.init.summary}`);
+  console.log(`  init --type <text> [--targets agent,claude]   ${t.commands.init.summary}`);
   console.log(`  sync [--quiet]       ${t.commands.sync.summary}`);
   console.log(`  add <skill>          ${t.commands.add.summary}`);
   console.log(`  remove <skill>       ${t.commands.remove.summary}`);

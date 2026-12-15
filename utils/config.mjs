@@ -89,6 +89,97 @@ export function getWorkspaceSkillsDir() {
   return agentDir;
 }
 
+export const KNOWN_TARGETS = ['agent', 'claude'];
+export const DEFAULT_TARGETS = ['agent'];
+
+export function getTargetDir(key) {
+  switch (key) {
+    case 'agent':
+      return getWorkspaceSkillsDir();
+    case 'claude':
+      return path.join(WORKSPACE_DIR, '.claude', 'skills');
+    default:
+      throw new Error(`Unknown target '${key}'. Supported targets: ${KNOWN_TARGETS.join(', ')}.`);
+  }
+}
+
+// Parse a comma-separated --targets value. Returns { keys, unknown } (deduped, lower-cased).
+export function parseTargetList(value) {
+  const keys = [];
+  const unknown = [];
+  String(value || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean).forEach(key => {
+    if (KNOWN_TARGETS.includes(key)) {
+      if (!keys.includes(key)) keys.push(key);
+    } else if (!unknown.includes(key)) {
+      unknown.push(key);
+    }
+  });
+  return { keys, unknown };
+}
+
+// Resolve profile.targets into [{ key, dir }]. Missing/empty/non-array => ['agent'].
+// Unknown keys are skipped with a warning; duplicates are removed.
+export function resolveTargets(profile, { quiet = false } = {}) {
+  const raw = Array.isArray(profile?.targets) ? profile.targets : [];
+  const keys = [];
+  for (const item of raw) {
+    const key = typeof item === 'string' ? item.trim().toLowerCase() : '';
+    if (KNOWN_TARGETS.includes(key)) {
+      if (!keys.includes(key)) keys.push(key);
+    } else if (!quiet) {
+      console.warn(`Warning: Unknown target '${item}' in profile. Skipping. Supported targets: ${KNOWN_TARGETS.join(', ')}.`);
+    }
+  }
+  if (keys.length === 0) keys.push(...DEFAULT_TARGETS);
+  return keys.map(key => ({ key, dir: getTargetDir(key) }));
+}
+
+function stripExtendedPrefix(p) {
+  return p.startsWith('\\\\?\\') ? p.slice(4) : p;
+}
+
+function normalizeForCompare(p) {
+  const resolved = path.resolve(stripExtendedPrefix(p));
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function isInside(parent, child) {
+  const rel = path.relative(normalizeForCompare(parent), normalizeForCompare(child));
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function realOrResolved(p) {
+  try {
+    return fs.realpathSync.native(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+// True only if `p` is a symlink/junction whose target resolves inside VAULT_SKILLS_DIR.
+// Physical folders/files and links pointing elsewhere are never "vault managed".
+export function isVaultManagedLink(p) {
+  try {
+    if (!fs.lstatSync(p).isSymbolicLink()) return false;
+  } catch {
+    return false;
+  }
+  const vaultReal = realOrResolved(VAULT_SKILLS_DIR);
+  // One-hop target (also covers vault skills that are themselves links, and broken links).
+  let hop = null;
+  try {
+    hop = path.resolve(path.dirname(p), stripExtendedPrefix(fs.readlinkSync(p)));
+  } catch {
+    hop = null;
+  }
+  if (hop && (isInside(VAULT_SKILLS_DIR, hop) || isInside(vaultReal, hop))) return true;
+  try {
+    return isInside(vaultReal, fs.realpathSync.native(p));
+  } catch {
+    return false;
+  }
+}
+
 export function getStateFile() {
   const skillsDir = getWorkspaceSkillsDir();
   return path.join(path.dirname(skillsDir), '.skill-manager-state.json');

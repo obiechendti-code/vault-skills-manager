@@ -10,7 +10,7 @@ import { normalizeSkillsShCandidate } from '../utils/recommendations.mjs';
 import { locales, getLocale } from '../locales/index.mjs';
 import {
   VAULT_SKILLS_DIR, VAULT_CATALOG_FILE, PROFILE_FILE,
-  getWorkspaceSkillsDir, getStateFile
+  getWorkspaceSkillsDir, getStateFile, resolveTargets
 } from '../utils/config.mjs';
 import { isValidSkillName, readJsonFile } from '../utils/data.mjs';
 import { fetchSkillsApi } from '../utils/skills-api.mjs';
@@ -30,6 +30,12 @@ export function status() {
     console.log(`  Workspace Skills Dir: ${state.workspaceSkillsDir}`);
     console.log(`  Last Synced: ${state.lastSyncedAt}`);
     console.log(`  Active Skills: ${state.activeSkills.length > 0 ? state.activeSkills.join(', ') : 'None'}`);
+    if (state.targets && typeof state.targets === 'object') {
+      for (const [key, info] of Object.entries(state.targets)) {
+        const skills = Array.isArray(info?.activeSkills) ? info.activeSkills : [];
+        console.log(`  Target ${key}: ${info?.dir} (${skills.length > 0 ? skills.join(', ') : 'None'})`);
+      }
+    }
   } else {
     console.log('  Not synced yet.');
   }
@@ -61,14 +67,19 @@ export function info(skillName) {
   // Check sync status in workspace
   let isLinked = false;
   let linkPath = '';
-  const wsSkillsDir = getWorkspaceSkillsDir();
-  const wsSkillPath = path.join(wsSkillsDir, skillName);
-  if (fs.existsSync(wsSkillPath)) {
+  const linkedTargets = [];
+  let infoTargets = [{ key: 'agent', dir: getWorkspaceSkillsDir() }];
+  if (fs.existsSync(PROFILE_FILE)) {
+    try { infoTargets = resolveTargets(readJsonFile(PROFILE_FILE), { quiet: true }); } catch (e) {}
+  }
+  for (const target of infoTargets) {
+    const wsSkillPath = path.join(target.dir, skillName);
     try {
       const stats = fs.lstatSync(wsSkillPath);
       if (stats.isSymbolicLink()) {
         isLinked = true;
         linkPath = fs.readlinkSync(wsSkillPath);
+        linkedTargets.push(target.key);
       }
     } catch (e) {}
   }
@@ -96,7 +107,7 @@ export function info(skillName) {
   console.log(`Download URL: ${downloadUrl}`);
   console.log(`Imported At : ${importedAt}`);
   console.log(`Path        : ${targetDir.replace(/\\/g, '/')}`);
-  console.log(`Linked Status: ${isLinked ? 'ACTIVE (linked to ' + linkPath.replace(/\\/g, '/') + ')' : 'INACTIVE (not linked to workspace)'}`);
+  console.log(`Linked Status: ${isLinked ? 'ACTIVE (linked to ' + linkPath.replace(/\\/g, '/') + '; targets: ' + linkedTargets.join(', ') + ')' : 'INACTIVE (not linked to workspace)'}`);
   console.log(`=================================\n`);
 }
 

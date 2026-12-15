@@ -27,7 +27,7 @@ During the installation or updating of any community skill (via API or Git):
 ## Script Location
 The skill manager CLI script can be executed at:
 - Dev environment: `bin/vsk.mjs`
-- Workspaces where linked: `.agent/skills/vsk/bin/vsk.mjs` or `.agents/skills/vsk/bin/vsk.mjs`
+- Workspaces where linked: `.agent/skills/vsk/bin/vsk.mjs` or `.agents/skills/vsk/bin/vsk.mjs` (or under `.claude/skills/vsk/` if the profile `targets` includes `claude`)
 
 ## Core Workflow
 
@@ -171,8 +171,8 @@ If the user types a command starting with `/vsk` or `vsk` (e.g., `/vsk status`, 
 
 ## Command Reference
 
-- **`init [--type <description>] [--capabilities <list>]`**: Record user-confirmed project needs and create an empty project profile.
-- **`sync [--quiet]`**: Symlink/junction configured skills from Vault to `.agent/skills/` and prune inactive ones.
+- **`init [--type <description>] [--capabilities <list>] [--targets <list>]`**: Record user-confirmed project needs and create an empty project profile (use `--targets agent,claude` to also link into `.claude/skills/`).
+- **`sync [--quiet]`**: Symlink/junction configured skills from Vault into every dir in the profile `targets` (`agent` = `.agents/skills/` if present, else `.agent/skills/`; `claude` = `.claude/skills/`; default `["agent"]`) and prune inactive ones. Removing a target and syncing removes vsk links from that dir.
 - **`recommend [--type <description>] [--capabilities <list>] [--json]`**: Search from confirmed needs and report exact Vault source state.
 - **`add <skill>`**: Add a single skill to profile and sync.
 - **`remove <skill>`**: Remove a single skill from profile and sync.
@@ -187,7 +187,7 @@ If the user types a command starting with `/vsk` or `vsk` (e.g., `/vsk status`, 
 - **`conflicts [--json]`**: Report duplicate skill names and content differences without modifying them.
 - **`quarantine <path-or-skill> --reason <text>`**: Move an explicitly selected physical skill into recoverable quarantine.
 - **`restore <snapshot-id>`**: Restore a quarantined skill without overwriting an existing path.
-- **`prune`**: Remove all skill symlinks from the workspace.
+- **`prune`**: Remove all vsk skill symlinks from every target dir (including `.claude/skills/`). Only links pointing into the Vault are removed.
 - **`doctor`**: Check node version, Vault directories, agent target, router link, and configuration health.
 - **`validate`**: Verify that all Vault skills contain a valid SKILL.md.
 - **`watch`**: Watch the project profile and resync when it changes.
