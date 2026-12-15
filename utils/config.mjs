@@ -42,6 +42,9 @@ export const VAULT_DIR = path.dirname(VAULT_SKILLS_DIR);
 export const VAULT_CATALOG_FILE = process.env.CATALOG_PATH || path.join(VAULT_DIR, 'catalog.json');
 export const VSK_CONFIG_FILE = path.join(VAULT_DIR, 'config.json');
 
+// Pre-migration Antigravity skills directory. The current one is ~/.gemini/config/skills.
+export const LEGACY_ANTIGRAVITY_SKILLS_DIR = path.join(os.homedir(), '.gemini', 'antigravity', 'skills');
+
 export const SUPPORTED_AGENTS = ['codex', 'claude-code', 'gemini', 'antigravity', 'project-only'];
 
 export function getAgentGlobalSkillsDir(agent) {
@@ -53,7 +56,7 @@ export function getAgentGlobalSkillsDir(agent) {
     case 'gemini':
       return path.join(os.homedir(), '.gemini', 'config', 'skills');
     case 'antigravity':
-      return path.join(os.homedir(), '.gemini', 'antigravity', 'skills');
+      return path.join(os.homedir(), '.gemini', 'config', 'skills');
     case 'project-only':
       return null;
     default:
@@ -87,6 +90,32 @@ export function getWorkspaceSkillsDir() {
   if (fs.existsSync(agentsDir)) return agentsDir;
   if (fs.existsSync(agentDir)) return agentDir;
   return agentDir;
+}
+
+// True when both .agent/skills and .agents/skills exist in the workspace.
+export function hasBothAgentDirs() {
+  return fs.existsSync(path.join(WORKSPACE_DIR, '.agent', 'skills')) &&
+    fs.existsSync(path.join(WORKSPACE_DIR, '.agents', 'skills'));
+}
+
+export const BOTH_AGENT_DIRS_WARNING =
+  'Warning: Both .agent/skills and .agents/skills exist. vsk manages .agents/skills; .agent/skills is not managed by vsk.';
+
+export function reportMissingProfile() {
+  console.error('No project profile (.vsk/skill-profile.json). Run: vsk init --type "<project type>" [--targets agent,claude]');
+  process.exit(1);
+}
+
+// Compare-ready real path of a link/dir: realpath, \\?\ stripped, lower-cased on win32. Null if unresolvable.
+export function comparableRealPath(p) {
+  try {
+    let real = fs.realpathSync.native(p);
+    if (real.startsWith('\\\\?\\')) real = real.slice(4);
+    real = path.resolve(real);
+    return process.platform === 'win32' ? real.toLowerCase() : real;
+  } catch {
+    return null;
+  }
 }
 
 export const KNOWN_TARGETS = ['agent', 'claude'];

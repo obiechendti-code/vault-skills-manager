@@ -4,7 +4,8 @@ import os from 'os';
 import { normalizePath } from '../utils/fs.mjs';
 import { readJsonFile } from '../utils/data.mjs';
 import {
-  GLOBAL_SKILLS_DIR, CONFIGURED_AGENT, WORKSPACE_DIR, getWorkspaceSkillsDir, resolveTargets, PROFILE_FILE
+  GLOBAL_SKILLS_DIR, CONFIGURED_AGENT, WORKSPACE_DIR, getWorkspaceSkillsDir, resolveTargets, PROFILE_FILE,
+  getAgentGlobalSkillsDir, LEGACY_ANTIGRAVITY_SKILLS_DIR
 } from '../utils/config.mjs';
 
 function getEntryType(stats) {
@@ -72,7 +73,8 @@ export function buildInventory(options = {}) {
   const all = options.all !== false;
   const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
   const candidates = [
-    { platform: 'antigravity', locationKind: 'global', dir: path.join(os.homedir(), '.gemini', 'antigravity', 'skills') },
+    { platform: 'antigravity', locationKind: 'global', dir: getAgentGlobalSkillsDir('antigravity') },
+    { platform: 'antigravity-legacy', locationKind: 'global', dir: LEGACY_ANTIGRAVITY_SKILLS_DIR },
     { platform: 'codex', locationKind: 'global', dir: path.join(codexHome, 'skills') },
     { platform: 'workspace', locationKind: 'workspace', dir: path.join(WORKSPACE_DIR, '.agent', 'skills') },
     { platform: 'workspace', locationKind: 'workspace', dir: path.join(WORKSPACE_DIR, '.agents', 'skills') },

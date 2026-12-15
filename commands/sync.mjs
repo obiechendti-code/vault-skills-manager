@@ -4,7 +4,7 @@ import { copyDir, removePath } from '../utils/fs.mjs';
 import {
   PROFILE_FILE, VAULT_CATALOG_FILE, VAULT_SKILLS_DIR,
   WORKSPACE_DIR, getWorkspaceSkillsDir, getStateFile,
-  resolveTargets, isVaultManagedLink
+  resolveTargets, isVaultManagedLink, reportMissingProfile, comparableRealPath
 } from '../utils/config.mjs';
 import { hashObject, isValidSkillName, readJsonFile } from '../utils/data.mjs';
 
@@ -14,7 +14,8 @@ function relDir(dir) {
 
 // Remove vault-managed links from `dir`. When `keep` is given, entries named in it are left alone.
 // Returns the number of removed links. Foreign links and physical entries are preserved.
-function pruneManagedLinks(dir, { keep = null, quiet = false, announce = null, warnPhysical = true } = {}) {
+// In dryRun mode nothing is removed; the links that would be pruned are counted and reported.
+function pruneManagedLinks(dir, { keep = null, quiet = false, announce = null, warnPhysical = true, dryRun = false } = {}) {
   let removed = 0;
   if (!fs.existsSync(dir)) return removed;
   for (const item of fs.readdirSync(dir)) {
@@ -23,9 +24,13 @@ function pruneManagedLinks(dir, { keep = null, quiet = false, announce = null, w
     try {
       const stats = fs.lstatSync(itemPath);
       if (stats.isSymbolicLink() && isVaultManagedLink(itemPath)) {
-        removePath(itemPath);
+        if (dryRun) {
+          console.log(`[dry-run] would prune: ${relDir(itemPath)}`);
+        } else {
+          removePath(itemPath);
+        }
         removed++;
-        if (!quiet && announce) console.log(announce(item));
+        if (!dryRun && !quiet && announce) console.log(announce(item));
       } else if (!quiet && (warnPhysical || stats.isSymbolicLink())) {
         const kind = stats.isSymbolicLink() ? 'link outside Vault' : (stats.isDirectory() ? 'folder' : 'file');
         console.warn(`Preserved unmanaged skill ${kind}: ${item}`);
@@ -45,11 +50,49 @@ function readState(stateFile) {
     return {};
   }
 }
-export function sync(quiet = false) {
-  if (!fs.existsSync(PROFILE_FILE)) {
-    console.error('Error: No profile found. Run "vsk init" first.');
-    process.exit(1);
+
+// Compare a link in a target dir against the Vault copy of the skill.
+// 'ok' = resolves to the Vault skill; 'dangling' = target missing; 'relink' = vault-managed link
+// pointing at a different skill; 'outside' = link to somewhere outside the Vault.
+function classifyLink(linkPath, vaultSkillPath) {
+  const linkReal = comparableRealPath(linkPath);
+  if (linkReal === null) return 'dangling';
+  if (linkReal === comparableRealPath(vaultSkillPath)) return 'ok';
+  return isVaultManagedLink(linkPath) ? 'relink' : 'outside';
+}
+
+// True only when the previous sync is still fully intact on disk.
+function isStateIntact(state, profileData) {
+  const selectedCount = Array.isArray(profileData.skills)
+    ? profileData.skills.filter(isValidSkillName).length
+    : 0;
+  const activeCount = Array.isArray(state.activeSkills) ? state.activeSkills.length : 0;
+  if (activeCount < selectedCount) return false;
+  if (!state.targets || typeof state.targets !== 'object') return false;
+  const isCopyMode = profileData.mode === 'copy';
+  for (const info of Object.values(state.targets)) {
+    if (!info || typeof info.dir !== 'string' || !Array.isArray(info.activeSkills)) return false;
+    const dir = path.resolve(WORKSPACE_DIR, info.dir);
+    for (const skill of info.activeSkills) {
+      if (!isValidSkillName(skill)) return false;
+      const targetSkillPath = path.join(dir, skill);
+      if (isCopyMode) {
+        if (!fs.existsSync(targetSkillPath)) return false;
+      } else {
+        let isLink = false;
+        try { isLink = fs.lstatSync(targetSkillPath).isSymbolicLink(); } catch { return false; }
+        if (!isLink) return false;
+        const linkReal = comparableRealPath(targetSkillPath);
+        if (linkReal === null || linkReal !== comparableRealPath(path.join(VAULT_SKILLS_DIR, skill))) return false;
+      }
+    }
   }
+  return true;
+}
+
+export function sync(quiet = false, { dryRun = false } = {}) {
+  if (!fs.existsSync(PROFILE_FILE)) reportMissingProfile();
+  const say = msg => { if (dryRun) console.log(`[dry-run] ${msg}`); };
 
   const profileData = readJsonFile(PROFILE_FILE);
   const vaultCatalog = readJsonFile(VAULT_CATALOG_FILE);
@@ -61,19 +104,9 @@ export function sync(quiet = false) {
   let state = {};
   if (fs.existsSync(stateFile)) {
     state = readJsonFile(stateFile);
-    if (state.profileHash === profileHash && state.vaultHash === vaultHash) {
-      const selectedCount = Array.isArray(profileData.skills)
-        ? profileData.skills.filter(isValidSkillName).length
-        : 0;
-      const activeCount = Array.isArray(state.activeSkills) ? state.activeSkills.length : 0;
-      if (activeCount < selectedCount) {
-        if (!quiet) {
-          console.error(`No changes. Sync remains incomplete: ${activeCount} of ${selectedCount} selected skills active.`);
-        }
-        process.exitCode = 1;
-      } else if (!quiet) {
-        console.log('No changes. Skills already synced.');
-      }
+    if (!dryRun && state.profileHash === profileHash && state.vaultHash === vaultHash &&
+        isStateIntact(state, profileData)) {
+      if (!quiet) console.log('No changes. Skills already synced.');
       return;
     }
   }
@@ -92,8 +125,9 @@ export function sync(quiet = false) {
     const oldDir = path.resolve(WORKSPACE_DIR, info.dir);
     const rel = path.relative(WORKSPACE_DIR, oldDir);
     if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) continue;
-    const removed = pruneManagedLinks(oldDir, { quiet: true });
-    if (!quiet) console.log(`Target '${key}' removed from profile: pruned ${removed} vault link(s) in ${info.dir}`);
+    const removed = pruneManagedLinks(oldDir, { quiet: true, dryRun });
+    if (dryRun) say(`Target '${key}' removed from profile: would prune ${removed} vault link(s) in ${info.dir}`);
+    else if (!quiet) console.log(`Target '${key}' removed from profile: pruned ${removed} vault link(s) in ${info.dir}`);
   }
 
   // Validate selected skills once (warnings are target-independent).
@@ -123,48 +157,79 @@ export function sync(quiet = false) {
   const targetState = {};
   for (const target of targets) {
     const dir = target.dir;
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    if (!dryRun && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     const targetActive = [];
 
     // Prune stale vault links; preserve unmanaged folders and foreign links.
     pruneManagedLinks(dir, {
       keep: profileData.skills,
       quiet,
-      announce: item => `Pruned old skill symlink: ${item}`
+      announce: item => `Pruned old skill symlink: ${item}`,
+      dryRun
     });
 
     validSkills.forEach(skill => {
       const vaultSkillPath = path.join(VAULT_SKILLS_DIR, skill);
       const targetSkillPath = path.join(dir, skill);
+      const label = `${skill} [${target.key}]`;
 
       if (fs.existsSync(targetSkillPath) || isDanglingLink(targetSkillPath)) {
         const stats = fs.lstatSync(targetSkillPath);
         if (isCopyMode) {
+          if (dryRun) {
+            say(`would copy (update): ${label}`);
+            targetActive.push(skill);
+            return;
+          }
           try {
             if (stats.isSymbolicLink() || stats.isDirectory()) {
               removePath(targetSkillPath);
             }
             copyDir(vaultSkillPath, targetSkillPath);
             targetActive.push(skill);
-            if (!quiet) console.log(`Copied skill (updated): ${skill} [${target.key}]`);
+            if (!quiet) console.log(`Copied skill (updated): ${label}`);
           } catch (e) {
             console.error(`Failed to copy skill ${skill} into ${dir}: ${e.message}`);
           }
         } else if (stats.isSymbolicLink()) {
-          targetActive.push(skill); // already linked correctly ideally
+          const kind = classifyLink(targetSkillPath, vaultSkillPath);
+          if (kind === 'ok') {
+            targetActive.push(skill);
+          } else if (kind === 'outside') {
+            if (dryRun) say(`would skip (link outside Vault): ${label}`);
+            else console.warn(`Warning: ${targetSkillPath} is a link outside the Vault. Skipping to avoid overwrite.`);
+          } else if (dryRun) {
+            say(`would relink: ${label}`);
+            targetActive.push(skill);
+          } else {
+            try {
+              removePath(targetSkillPath);
+              fs.symlinkSync(vaultSkillPath, targetSkillPath, 'junction');
+              targetActive.push(skill);
+              if (!quiet) console.log(`Relinked skill: ${label}`);
+            } catch (e) {
+              console.error(`Failed to relink skill ${skill} into ${dir}: ${e.message}`);
+            }
+          }
+        } else if (dryRun) {
+          say(`would skip (physical folder): ${label}`);
         } else {
           console.warn(`Warning: Directory ${targetSkillPath} exists and is not a symlink. Skipping to avoid overwrite.`);
+          console.warn(`  Move it aside with: vsk quarantine ${targetSkillPath} --reason "<text>"  then rerun: vsk sync`);
         }
+      } else if (dryRun) {
+        say(`would ${isCopyMode ? 'copy' : 'link'}: ${label}`);
+        targetActive.push(skill);
       } else {
         try {
           if (isCopyMode) {
             copyDir(vaultSkillPath, targetSkillPath);
             targetActive.push(skill);
-            if (!quiet) console.log(`Copied skill: ${skill} [${target.key}]`);
+            if (!quiet) console.log(`Copied skill: ${label}`);
           } else {
             fs.symlinkSync(vaultSkillPath, targetSkillPath, 'junction'); // use junction on windows for directories
             targetActive.push(skill);
-            if (!quiet) console.log(`Linked skill: ${skill} [${target.key}]`);
+            if (!quiet) console.log(`Linked skill: ${label}`);
           }
         } catch (e) {
           console.error(`Failed to link skill ${skill} into ${dir}: ${e.message}`);
@@ -179,6 +244,13 @@ export function sync(quiet = false) {
   const activeSkills = validSkills.filter(skill =>
     targets.every(t => targetState[t.key].activeSkills.includes(skill))
   );
+
+  if (dryRun) {
+    const selected = profileData.skills.filter(isValidSkillName).length;
+    say(`${activeSkills.length} of ${selected} selected skills would be active.`);
+    if (activeSkills.length < selected) process.exitCode = 1;
+    return;
+  }
 
   const agentTarget = targets.find(t => t.key === 'agent');
   const newState = {

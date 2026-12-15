@@ -21,7 +21,8 @@ import {
   VAULT_SKILLS_DIR, VAULT_DIR, VAULT_CATALOG_FILE, VSK_CONFIG_FILE,
   GLOBAL_SKILLS_DIR, CONFIGURED_AGENT, SUPPORTED_AGENTS, PACKAGE_ROOT,
   WORKSPACE_DIR, PROJECT_VSK_DIR, PROFILE_FILE,
-  setupVault, getWorkspaceSkillsDir, getAgentGlobalSkillsDir, parseTargetList, resolveTargets
+  setupVault, getWorkspaceSkillsDir, getAgentGlobalSkillsDir, parseTargetList, resolveTargets,
+  hasBothAgentDirs, BOTH_AGENT_DIRS_WARNING, LEGACY_ANTIGRAVITY_SKILLS_DIR
 } from '../utils/config.mjs';
 import { isValidSkillName, readJsonFile } from '../utils/data.mjs';
 import { fetchSkillsApi } from '../utils/skills-api.mjs';
@@ -429,6 +430,13 @@ export function doctor() {
     try { doctorTargets = resolveTargets(readJsonFile(PROFILE_FILE), { quiet: true }); } catch {}
   }
   doctorTargets.forEach(t => console.log(`Workspace Skills (${t.key}): ${t.dir}`));
+  if (hasBothAgentDirs()) console.warn(BOTH_AGENT_DIRS_WARNING);
+  const samePath = (a, b) => process.platform === 'win32'
+    ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
+    : path.resolve(a) === path.resolve(b);
+  if (CONFIGURED_AGENT !== 'project-only' && samePath(GLOBAL_SKILLS_DIR, LEGACY_ANTIGRAVITY_SKILLS_DIR)) {
+    console.warn(`Warning: Global Skills Target is ${GLOBAL_SKILLS_DIR}, the pre-migration Antigravity path. The current path is ${path.join(os.homedir(), '.gemini', 'config', 'skills')}. Update the globalSkillsDir setting in ${VSK_CONFIG_FILE} manually.`);
+  }
 
   if (!nodeSupported || !vaultExists || !catalogExists || !onboarded || !configExists || !routerReady) {
     console.error('Setup is incomplete. Run "vsk onboard" to finish installation.');
